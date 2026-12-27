@@ -9,6 +9,8 @@ pub mod demo;
 #[cfg(test)]
 pub mod faultlines;
 #[cfg(test)]
+pub mod funkstille;
+#[cfg(test)]
 pub mod gridcity;
 #[cfg(test)]
 pub mod harbourlights;

@@ -125,6 +125,7 @@ pub fn examples() -> Vec<(&'static str, super::Song)> {
         ("launchwindow", super::launchwindow::demo_song()),
         ("nightcarriage", super::nightcarriage::demo_song()),
         ("zeropage", super::zeropage::demo_song()),
+        ("funkstille", super::funkstille::demo_song()),
     ]
 }
 

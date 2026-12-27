@@ -24,6 +24,7 @@ the new version's, and the GitHub release takes its notes from it.
 - Subharchord Style presets, after the East German radio studios' subharmonic synthesizer:
   undertone mixtures, a formant choir, a space bell, a drone, a sci-fi sweep, a bass and an
   interval-signal blip.
+- Example song Funkstille: a slow 60s radio-play piece on the Subharchord presets.
 
 Songs that use the new ring mod, noise decay or subharmonics open in 0.2.2, which plays them
 without those settings.
