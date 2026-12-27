@@ -10,7 +10,7 @@
 
 use super::demo::{gate, n, put, put_fx, release_idle_channels};
 use super::*;
-use crate::instrument::{classic, drum, presets};
+use crate::instrument::{classic, drum, factory as fac, presets};
 
 const C: u8 = 0;
 const CS: u8 = 1;
@@ -38,6 +38,10 @@ const OPEN_HAT: u8 = 12;
 const TOM: u8 = 13;
 const CRASH: u8 = 14;
 const POLY: u8 = 15;
+const RISER: u8 = 16;
+const HIT: u8 = 17;
+/// the anthem brass, for held chords under the fanfare
+const BRASS: u8 = 18;
 
 // channels
 const CH_KICK: usize = 0;
@@ -52,7 +56,9 @@ const CH_STAB: usize = 11; // 11..=13
 const CH_LEAD: usize = 14;
 const CH_PAD: usize = 15; // 15..=16
 const CH_BELL: usize = 17;
-const CHANNELS: usize = 18;
+const CH_RISER: usize = 18;
+const CH_HIT: usize = 19;
+const CHANNELS: usize = 20;
 
 type N = (u8, u8);
 
@@ -349,6 +355,70 @@ fn pattern(bars: &[Bar; 4], l: Layers) -> Pattern {
     p
 }
 
+/// Four bars of F# minor building to the first downbeat of the fanfare.
+fn build_up() -> Pattern {
+    let mut p = Pattern::new(64, CHANNELS);
+    // the pad's filter opens from nearly shut to wide over the whole pattern
+    for (k, &(pc, oct)) in FSM.chord.iter().enumerate() {
+        put(&mut p, 0, CH_CHORD + k, n(pc, oct + 1), PAD, 36);
+    }
+    for r in 0..64 {
+        let z = 0x08 + (0x58 - 0x08) * r / 63;
+        for k in 0..3 {
+            put_fx(&mut p, r, CH_CHORD + k, b'Z', z as u8);
+        }
+    }
+    // Solina strings come in at bar 2, an octave up
+    for (k, &(pc, oct)) in FSM.chord.iter().enumerate() {
+        put(&mut p, 16, CH_STAB + k, n(pc, oct + 1), STRINGS, 30);
+    }
+    // the riser over the last two bars
+    put(&mut p, 32, CH_RISER, n(C, 5), RISER, 34);
+    // a low F# pedal in eighths from bar 3, getting louder
+    for r in (32..64).step_by(2) {
+        put(&mut p, r, CH_BASS, n(FS, 1), BASS, 22 + (r - 32) as u8);
+        gate(&mut p, r, CH_BASS, 1);
+    }
+    // timpani-like toms on the beats of bars 3, then a snare roll: eighths, then 16ths,
+    // crescendo, with the toms tumbling down in the last half bar
+    for r in (32..48).step_by(4) {
+        put(&mut p, r, CH_TOM, n(FS, 2), TOM, 30 + (r - 32) as u8);
+    }
+    for r in 48..64 {
+        if r < 56 && r % 2 == 1 {
+            continue;
+        }
+        put(&mut p, r, CH_SNARE, n(C, 4), SNARE, 14 + (r - 48) as u8 * 2);
+    }
+    for (k, r) in (56..64).step_by(2).enumerate() {
+        let (pc, oct) = [(A, 3), (FS, 3), (D, 3), (A, 2)][k];
+        put(&mut p, r, CH_TOM, n(pc, oct), TOM, 32 + k as u8 * 4);
+    }
+    // the hi-hat counting it in on the last bar
+    for r in (48..64).step_by(4) {
+        put(&mut p, r, CH_HAT, n(C, 5), HAT, 36);
+    }
+    p
+}
+
+/// The hit on the downbeat: crash, kick and an orchestra hit an octave above the brass.
+fn with_hit(mut p: Pattern) -> Pattern {
+    put(&mut p, 0, CH_HIT, n(FS, 4), HIT, 62);
+    put(&mut p, 0, CH_CRASH, n(C, 5), CRASH, 58);
+    put(&mut p, 0, CH_KICK, n(C, 3), KICK, 64);
+    put(&mut p, 0, CH_RISER, NOTE_CUT, 0, VOL_NONE);
+    // the build-up's filter sweep ends here: back to neutral for the strings
+    for k in 0..3 {
+        put_fx(&mut p, 0, CH_CHORD + k, b'Z', 0x40);
+    }
+    // held brass chords under the fanfare for the first two bars
+    for (k, &(pc, oct)) in FSM.chord.iter().enumerate() {
+        put(&mut p, 0, CH_STAB + k, n(pc, oct + 1), BRASS, 40);
+        put(&mut p, 16, CH_STAB + k, NOTE_OFF, 0, VOL_NONE);
+    }
+    p
+}
+
 pub fn demo_song() -> Song {
     let mut s = Song::new();
     s.name = "Launch Window".into();
@@ -358,7 +428,7 @@ pub fn demo_song() -> Song {
     s.set_channels(CHANNELS);
     s.instruments = {
         let mut v = vec![
-            classic::jx_anthem_brass(),
+            classic::jx_fanfare(),
             classic::solina_strings(),
             classic::jx_bass(),
             classic::jx_horn_stab(),
@@ -373,8 +443,14 @@ pub fn demo_song() -> Song {
             drum::rock_tom(),
             drum::rock_crash(),
             classic::polysix_brass(),
+            fac::noise_riser(),
+            fac::orchestra_hit(),
+            classic::jx_anthem_brass(),
         ];
-        let sends: [(u8, f32, f32); 11] = [
+        let sends: [(u8, f32, f32); 14] = [
+            (RISER, 0.2, 0.5),
+            (HIT, 0.1, 0.45),
+            (BRASS, 0.05, 0.35),
             (FAN, 0.1, 0.35),
             (STRINGS, 0.0, 0.45),
             (STAB, 0.1, 0.25),
@@ -445,24 +521,17 @@ pub fn demo_song() -> Song {
     };
 
     s.patterns = vec![
-        // 0 intro: the fanfare over Solina strings and bells, no band
-        pattern(
-            &FANFARE,
-            Layers {
-                fanfare: true,
-                chords: Some((STRINGS, 36)),
-                bells: true,
-                ..Default::default()
-            },
-        ),
-        // 1 the band hits
-        pattern(
+        // 0 the build-up: an F#m pad opening over four bars, strings swelling in, a riser,
+        // the bass pedal growing, and a snare and tom roll into...
+        build_up(),
+        // 1 ...the hit: the fanfare and the whole band at once
+        with_hit(pattern(
             &FANFARE,
             Layers {
                 fill: true,
                 ..fanfare
             },
-        ),
+        )),
         // 2, 3 verse
         lead(pattern(&VERSE, verse), VLEAD, VERSE_LINE, 42, 0),
         lead(

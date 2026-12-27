@@ -1432,3 +1432,31 @@ pub fn ppg_pulse_lead() -> Instrument {
         ),
     )
 }
+
+/// The arena fanfare: three unison saws with a saw an octave up, a snappy bright filter, a
+/// touch of drive and full chorus. Cuts through anything.
+pub fn jx_fanfare() -> Instrument {
+    ana(
+        "JX Fanfare",
+        0.34,
+        Analog {
+            osc_mix: 0.35,
+            osc2_semi: 12.0,
+            osc2_detune: 6.0,
+            cutoff: 1600.0,
+            resonance: 0.15,
+            filter_env_amount: 2.6,
+            filter_env: Adsr::new(0.005, 0.5, 0.6, 0.35),
+            amp_env: Adsr::new(0.004, 0.4, 0.92, 0.35),
+            key_track: 0.5,
+            unison: 3,
+            unison_detune: 14.0,
+            stereo_spread: 0.8,
+            drive: 0.15,
+            vel_sens: 0.3,
+            chorus: 1.0,
+            chorus_rate: CHORUS_I,
+            ..base(Wave::Saw, Wave::Saw)
+        },
+    )
+}

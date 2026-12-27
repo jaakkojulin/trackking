@@ -2524,6 +2524,7 @@ pub fn factory() -> Vec<Preset> {
         (
             "JX-8P Style",
             vec![
+                classic::jx_fanfare(),
                 classic::jx_anthem_brass(),
                 classic::jx_horn_stab(),
                 classic::jx_soft_pad(),
