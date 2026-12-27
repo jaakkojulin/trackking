@@ -179,16 +179,20 @@ pub fn draw(f: &mut Frame, app: &mut App, area: Rect) {
                 .param_cursor
                 .saturating_sub(crate::instrument::params::FM_OP_START)
                 / 8;
-            let op = op.min(3);
+            let op = op.min(crate::instrument::FM_OPS - 1);
             (
                 format!(
-                    "Op{} envelope · algorithm {}",
+                    "Op{} envelope · {}",
                     op + 1,
-                    FM_ALGORITHMS[fm.algorithm as usize % 8]
+                    FM_ALGORITHMS[(fm.algorithm as usize).min(FM_ALGORITHMS.len() - 1)]
                 ),
                 Some(fm.ops[op].env),
             )
         }
+        InstrumentKind::Drum(_) => (
+            "Drum · body partials, noise, metal bank, click".into(),
+            None,
+        ),
         InstrumentKind::MidiOut(_) => (
             "MIDI output — notes are sent to the port chosen in F12".into(),
             None,
@@ -351,6 +355,7 @@ fn tag_color(t: &super::theme::Theme, k: &InstrumentKind) -> ratatui::style::Col
         InstrumentKind::Sample(_) => t.vol,
         InstrumentKind::Analog(_) => t.accent2,
         InstrumentKind::Fm(_) => t.fx,
+        InstrumentKind::Drum(_) => t.note,
         InstrumentKind::MidiOut(_) => t.peak,
     }
 }

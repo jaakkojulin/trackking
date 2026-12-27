@@ -148,7 +148,7 @@ fn common() -> Vec<ParamDef> {
 
 /// Number of parameters shared by every instrument type (they come first).
 pub const COMMON_LEN: usize = 7;
-/// FM: common params, then algorithm and feedback, then 8 per operator.
+/// FM: common params, then algorithm and feedback, then 8 per operator (six operators).
 pub const FM_OP_START: usize = COMMON_LEN + 2;
 
 fn sample_params() -> Vec<ParamDef> {
@@ -216,6 +216,22 @@ fn analog_params() -> Vec<ParamDef> {
     vec![
         pe!(Analog, a, "Osc1 wave", Wave::NAMES, Wave::ALL, a.osc1),
         pe!(Analog, a, "Osc2 wave", Wave::NAMES, Wave::ALL, a.osc2),
+        ParamDef {
+            label: "Wavetable",
+            kind: ParamKind::Enum(&super::wavetable::NAMES),
+            get: |i| match &i.kind {
+                InstrumentKind::Analog(a) => a.wavetable as f32,
+                _ => 0.0,
+            },
+            set: |i, v| {
+                if let InstrumentKind::Analog(a) = &mut i.kind {
+                    a.wavetable = (v.max(0.0) as u8).min(super::wavetable::NAMES.len() as u8 - 1);
+                }
+            },
+        },
+        pf!(Analog, a, "Wave position", LEVEL, a.wt_pos),
+        pf!(Analog, a, "Env > wave", lin(-1.0, 1.0, 0.01, ""), a.wt_env),
+        pf!(Analog, a, "LFO > wave", LEVEL, a.wt_lfo),
         pf!(
             Analog,
             a,
@@ -294,6 +310,14 @@ fn analog_params() -> Vec<ParamDef> {
             },
             a.phaser_rate
         ),
+        pf!(Analog, a, "Chorus", LEVEL, a.chorus),
+        pf!(
+            Analog,
+            a,
+            "Chorus rate",
+            log(0.05, 8.0, "Hz"),
+            a.chorus_rate
+        ),
         pe!(
             Analog,
             a,
@@ -338,6 +362,13 @@ fn analog_params() -> Vec<ParamDef> {
         ),
         pf!(Analog, a, "Pitch decay", TIME, a.pitch_env_decay),
         pf!(Analog, a, "LFO rate", log(0.01, 40.0, "Hz"), a.lfo_rate),
+        pf!(
+            Analog,
+            a,
+            "LFO delay",
+            lin(0.0, 5.0, 0.05, "s"),
+            a.lfo_delay
+        ),
         pf!(
             Analog,
             a,
@@ -425,7 +456,7 @@ fn fm_params() -> Vec<ParamDef> {
             },
             set: |i, v| {
                 if let InstrumentKind::Fm(f) = &mut i.kind {
-                    f.algorithm = (v as u8).min(7);
+                    f.algorithm = (v as u8).min(FM_ALGORITHMS.len() as u8 - 1);
                 }
             },
         },
@@ -435,6 +466,8 @@ fn fm_params() -> Vec<ParamDef> {
     v.extend(fm_op!(1, "2"));
     v.extend(fm_op!(2, "3"));
     v.extend(fm_op!(3, "4"));
+    v.extend(fm_op!(4, "5"));
+    v.extend(fm_op!(5, "6"));
     v
 }
 
@@ -473,6 +506,68 @@ fn midi_params() -> Vec<ParamDef> {
     ]
 }
 
+macro_rules! drum_mode {
+    ($k:literal, $n:literal) => {
+        [
+            pf!(
+                Drum,
+                d,
+                concat!("Mode", $n, " ratio"),
+                log(0.25, 16.0, "x"),
+                d.modes[$k].ratio
+            ),
+            pf!(
+                Drum,
+                d,
+                concat!("Mode", $n, " level"),
+                LEVEL,
+                d.modes[$k].level
+            ),
+            pf!(
+                Drum,
+                d,
+                concat!("Mode", $n, " decay"),
+                TIME,
+                d.modes[$k].decay
+            ),
+        ]
+    };
+}
+
+fn drum_params() -> Vec<ParamDef> {
+    let mut v = vec![
+        pf!(Drum, d, "Tone", log(20.0, 4000.0, "Hz"), d.tone),
+        pf!(Drum, d, "Key track", LEVEL, d.key_track),
+        pf!(Drum, d, "Bend", lin(0.0, 36.0, 0.5, "st"), d.bend),
+        pf!(Drum, d, "Bend decay", TIME, d.bend_decay),
+    ];
+    v.extend(drum_mode!(0, "1"));
+    v.extend(drum_mode!(1, "2"));
+    v.extend(drum_mode!(2, "3"));
+    v.extend(drum_mode!(3, "4"));
+    v.extend([
+        pf!(Drum, d, "Noise", LEVEL, d.noise),
+        pf!(Drum, d, "Noise decay", TIME, d.noise_decay),
+        pf!(
+            Drum,
+            d,
+            "Noise freq",
+            log(100.0, 16000.0, "Hz"),
+            d.noise_freq
+        ),
+        pf!(Drum, d, "Noise width", LEVEL, d.noise_width),
+        pf!(Drum, d, "Metal", LEVEL, d.metal),
+        pf!(Drum, d, "Metal decay", TIME, d.metal_decay),
+        pf!(Drum, d, "Metal freq", log(50.0, 2000.0, "Hz"), d.metal_freq),
+        pf!(Drum, d, "Metal HPF", log(200.0, 16000.0, "Hz"), d.metal_hpf),
+        pf!(Drum, d, "Click", LEVEL, d.click),
+        pf!(Drum, d, "Drive", LEVEL, d.drive),
+        pf!(Drum, d, "Velocity", LEVEL, d.vel_sens),
+        pf!(Drum, d, "Choke", TIME, d.choke),
+    ]);
+    v
+}
+
 pub fn params_for(inst: &Instrument) -> Vec<ParamDef> {
     let mut v = common();
     if matches!(inst.kind, InstrumentKind::Empty) {
@@ -482,6 +577,7 @@ pub fn params_for(inst: &Instrument) -> Vec<ParamDef> {
         InstrumentKind::Sample(_) => sample_params(),
         InstrumentKind::Analog(_) => analog_params(),
         InstrumentKind::Fm(_) => fm_params(),
+        InstrumentKind::Drum(_) => drum_params(),
         InstrumentKind::MidiOut(_) => midi_params(),
         InstrumentKind::Empty => vec![],
     });

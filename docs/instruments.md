@@ -15,8 +15,12 @@ finetune, and an amp envelope. The sample data is stored inside the song file.
 
 A two-oscillator subtractive synth:
 
-- **Oscillators**: PolyBLEP saw, square (with pulse width and PWM), triangle, sine, noise. Osc 2
-  has its own transpose and detune, plus a sub-oscillator.
+- **Oscillators**: PolyBLEP saw, square (with pulse width and PWM), triangle, sine, noise, or
+  **wavetable**. Osc 2 has its own transpose and detune, plus a sub-oscillator.
+- **Wavetables**, in the spirit of the PPG Wave: six banks (Harmonic, Pulse, Vocal, Sync, Organ,
+  Glass) of 64 waves each. "Wave position" picks a point in the bank; the filter envelope
+  ("Env > wave") and the LFO ("LFO > wave") move it, and the oscillator blends between
+  neighbouring waves.
 - **Hard sync** of osc 2 to osc 1, with the filter envelope sweeping osc 2's pitch ("Osc2 env").
 - **Cross-mod**: osc 2 frequency-modulates osc 1 at audio rate, for bells and growls.
 - **Unison**: up to 7 stacked voices with detune and stereo spread.
@@ -26,12 +30,39 @@ A two-oscillator subtractive synth:
   non-resonant **high-pass** after it thins pads and strings.
 - **Envelopes**: amp (AHDSR: the optional hold stage keeps full level before the decay, for
   self-gating sounds like gated snares), filter ADSR and a pitch envelope.
-- **LFO** to pitch, cutoff and pulse width, and a built-in stereo **phaser**.
+- **LFO** to pitch, cutoff, pulse width and wave position. "LFO delay" fades it in after the
+  note starts, for vibrato that arrives late.
+- A built-in stereo **phaser**, and a Juno-style stereo **chorus** (rate 0.5 Hz is like chorus I,
+  0.83 Hz like chorus II).
 
 ### FM
 
-Four operators, 8 algorithms, feedback on operator 1, and per-operator ratio, detune, level,
-envelope and velocity sensitivity. Good for DX-style pianos, basses, bells and brass.
+Six operators with per-operator ratio, detune, level, envelope and velocity sensitivity, and
+feedback. There are 40 algorithms:
+
+- **1–8** use operators 1–4, with modulation flowing from op 1 down to op 4 and feedback on
+  op 1. Ops 5 and 6 are unused.
+- **DX7 1–32** are the DX7's own, with its numbering: op 1 is a carrier, modulation flows down
+  from op 6, and feedback is on the operator the DX7 puts it on. In algorithms 4 and 6 the
+  feedback runs through two or three operators. The name shows the routing, for example
+  `DX7 5: 2>1 4>3 6>5 fb6` is three modulator/carrier pairs with feedback on op 6.
+
+Songs from before six operators (four-operator instruments) load unchanged.
+
+### Drum
+
+Acoustic-style percussion from a few ingredients, each with its own level and decay (the time to
+fall 60 dB):
+
+- a **body** of up to four sine partials ("modes") at ratios of the drum's tone, with a pitch
+  **bend** that falls away as the head settles. "Key track" makes the pitch follow the note,
+  for toms;
+- **noise** through a band-pass with its own centre and width: snare wires, the breath of a
+  cymbal;
+- a **metal** bank of six square waves at inharmonic ratios, high-passed: hats and cymbals;
+- a stick or beater **click**, and **drive**;
+- **choke**: a note-off damps the drum over that time, like a hand on a cymbal. With 0 the drum
+  ignores note-offs.
 
 ### MIDI Out
 
@@ -44,10 +75,15 @@ program change. Use it to sequence external synths.
 preset into the slot so you can hear it: play notes to audition, **Enter** keeps it, **Esc** puts
 the old instrument back.
 
-The 135+ factory presets are in these categories: Keys, Bass, Leads, Pads & Strings,
-Brass & Winds, Bells & Mallets, Drums, Percussion, Rhythm Composer (808/909-style kits),
-Techno & Rave, Electro (robot voices, vocoder-style choir), Jupiter Style (PWM strings, brass,
-sync and unison leads, sequencer plucks, cross-mod bells), Hits & FX, and Init.
+The 200+ factory presets are in these categories:
+
+- **General**: Keys, Bass, Leads, Pads & Strings, Brass & Winds, Bells & Mallets.
+- **Drums**: Drums, Rock Kit (acoustic-style, made with the Drum type), Percussion, and Rhythm
+  Composer (808/909-style kits).
+- **Styles**: Techno & Rave, Electro (robot voices, vocoder-style choir), and Hits & FX.
+- **Classic synths**: Jupiter, Juno-6, Alpha Juno, CS-80, Mono/Poly, OB-X, Prophet-5, Minimoog,
+  Polysix, JX-8P, Odyssey, Solina, PPG Wave (wavetables) and DX7 (six-operator FM) styles.
+- **Init**: plain starting points.
 
 **Ctrl-W** saves the current instrument as a user preset. User presets appear in the picker's
 **User** category. They are `.tki` files in the config folder's `presets/` directory:

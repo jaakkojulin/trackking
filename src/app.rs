@@ -229,7 +229,10 @@ pub enum Zone {
     Setting {
         top: usize,
     },
-    PickerCats,
+    /// the preset picker's category list, scrolled to show `top` first
+    PickerCats {
+        top: usize,
+    },
     PickerList {
         top: usize,
     },
@@ -1461,10 +1464,11 @@ impl App {
                     self.press(KeyCode::Enter, none);
                 }
             }
-            Zone::PickerCats => {
+            Zone::PickerCats { top } => {
                 if let Some(Modal::Picker(mut p)) = self.modal.take() {
-                    if dy < Picker::categories().len() && dy != p.cat {
-                        p.cat = dy;
+                    let i = top + dy;
+                    if i < Picker::categories().len() && i != p.cat {
+                        p.cat = i;
                         p.cursor = 0;
                         self.audition(&p);
                     }
@@ -1559,7 +1563,7 @@ impl App {
                 let code = if d < 0 { KeyCode::Up } else { KeyCode::Down };
                 self.press(code, KeyModifiers::NONE);
             }
-            Zone::PickerCats => {
+            Zone::PickerCats { .. } => {
                 let code = if d < 0 { KeyCode::Left } else { KeyCode::Right };
                 self.press(code, KeyModifiers::NONE);
             }

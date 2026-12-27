@@ -49,7 +49,9 @@ Releases are git tags named `vX.Y.Z`. Builds are stamped with `git describe`, sh
 
 Builds without git history fall back to the version in `Cargo.toml`.
 
-To release, from a clean working tree:
+Notable changes go in [CHANGELOG.md](../CHANGELOG.md) (in the
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/) style) under **Unreleased** as they
+land. To release, from a clean working tree:
 
 ```sh
 scripts/release.sh patch       # 0.2.0 -> 0.2.1   (or minor, major, or an explicit 0.3.0)
@@ -57,9 +59,11 @@ scripts/release.sh -n minor    # dry run: show what would happen
 git push --follow-tags
 ```
 
-The script bumps `Cargo.toml` and `Cargo.lock`, builds, runs the tests and clippy, then commits
-"Release X.Y.Z" and tags `vX.Y.Z`. If any step fails it restores both files and creates nothing.
-It never pushes.
+The script refuses to run if the changelog's Unreleased section is empty. It bumps `Cargo.toml`
+and `Cargo.lock`, turns Unreleased into `## [X.Y.Z] - date` (with a new empty Unreleased above it
+and updated compare links), builds, runs the tests and clippy, then commits "Release X.Y.Z" and
+tags `vX.Y.Z`. If any step fails it restores all three files and creates nothing. It never
+pushes. `scripts/changelog-notes.sh X.Y.Z` prints a version's section.
 
 Pushing the tag starts `.github/workflows/release.yml`, which:
 
@@ -69,7 +73,8 @@ Pushing the tag starts `.github/workflows/release.yml`, which:
    `.sha256` for `aarch64-apple-darwin`, `x86_64-unknown-linux-gnu` and
    `aarch64-unknown-linux-gnu`, checking that the tag matches `Cargo.toml` and that the binary
    reports exactly `X.Y.Z`;
-3. publishes them as the GitHub release `vX.Y.Z` with generated release notes;
+3. publishes them as the GitHub release `vX.Y.Z`, with the changelog's section for that version as
+   the notes (GitHub's generated notes if there is none);
 4. writes `Formula/trackking.rb` with `scripts/homebrew-formula.sh` and pushes it to the tap,
    [jaakkojulin/homebrew-jaakkojulin](https://github.com/jaakkojulin/homebrew-jaakkojulin).
 

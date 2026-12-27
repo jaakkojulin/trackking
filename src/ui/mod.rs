@@ -775,16 +775,18 @@ fn draw_modal(buf: &mut Buffer, app: &App, area: Rect) {
             let cats = crate::app::Picker::categories();
             let dim = Style::default().fg(t.dim).bg(t.panel);
             let cats_h = (cats.len() as u16).min(r.height.saturating_sub(3));
+            // scroll the categories to keep the current one in view, with ▴/▾ when cut off
+            let cat_top = p
+                .cat
+                .saturating_sub(cats_h as usize / 2)
+                .min(cats.len().saturating_sub(cats_h as usize));
             hit(
                 app,
                 Rect::new(r.x + 1, r.y + 1, 20, cats_h),
-                Zone::PickerCats,
+                Zone::PickerCats { top: cat_top },
             );
-            for (i, c) in cats.iter().enumerate() {
-                let y = r.y + 1 + i as u16;
-                if y >= r.bottom() - 2 {
-                    break;
-                }
+            for (i, c) in cats.iter().enumerate().skip(cat_top).take(cats_h as usize) {
+                let y = r.y + 1 + (i - cat_top) as u16;
                 let st = if i == p.cat {
                     Style::default()
                         .fg(t.accent)
@@ -794,7 +796,13 @@ fn draw_modal(buf: &mut Buffer, app: &App, area: Rect) {
                     t.label()
                 };
                 fill(buf, Rect::new(r.x + 1, y, 20, 1), st);
-                put(buf, r.x + 2, y, c, st, r.x + 21);
+                put(buf, r.x + 2, y, c, st, r.x + 20);
+                let more = (i == cat_top && cat_top > 0)
+                    || (i + 1 == cat_top + cats_h as usize && i + 1 < cats.len());
+                if more {
+                    let arrow = if i == cat_top { "▴" } else { "▾" };
+                    put(buf, r.x + 20, y, arrow, dim, r.x + 21);
+                }
             }
             let names = p.names();
             let lx = r.x + 23;
@@ -846,7 +854,11 @@ fn draw_modal(buf: &mut Buffer, app: &App, area: Rect) {
                     v
                 }
                 crate::instrument::InstrumentKind::Fm(f) => {
-                    vec![format!("algorithm {}", f.algorithm + 1)]
+                    vec![
+                        crate::instrument::FM_ALGORITHMS[(f.algorithm as usize)
+                            .min(crate::instrument::FM_ALGORITHMS.len() - 1)]
+                        .to_string(),
+                    ]
                 }
                 _ => vec![],
             };
@@ -1185,9 +1197,9 @@ mod tests {
         app.on_key(key(KeyCode::Esc));
         assert_eq!(app.song.instruments[0].name, "Init Synth", "Esc restores");
         assert!(!app.dirty);
-        // pick: from Init, Right ×10 wraps around through User to Rhythm Composer
+        // pick: from Init, Right ×11 wraps around through User to Rhythm Composer
         app.on_key(ctrl('b'));
-        for _ in 0..10 {
+        for _ in 0..11 {
             app.on_key(key(KeyCode::Right));
         }
         app.on_key(key(KeyCode::Down));
@@ -1309,7 +1321,7 @@ mod tests {
         assert_eq!(app.cur_inst, 1);
         let original = app.song.instruments[0].name.clone();
         draw(&mut app);
-        let c = find_hit(&app, |z| *z == Zone::PickerCats).rect;
+        let c = find_hit(&app, |z| matches!(z, Zone::PickerCats { .. })).rect;
         mouse(&mut app, down, c.x + 2, c.y + 1);
         draw(&mut app);
         let pl = find_hit(&app, |z| matches!(z, Zone::PickerList { .. })).rect;

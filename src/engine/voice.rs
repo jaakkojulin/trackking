@@ -2,14 +2,30 @@
 
 use std::f32::consts::{FRAC_PI_4, PI, SQRT_2, TAU};
 
+use crate::instrument::drum::Drum;
 use crate::instrument::envelope::Env;
 use crate::instrument::{
-    Analog, FilterType, Fm, Instrument, InstrumentKind, LoopMode, MAX_UNISON, SampleInst, Wave,
-    fm_carriers, midi_to_hz,
+    Analog, FM_OPS, FilterType, Fm, Instrument, InstrumentKind, LoopMode, MAX_UNISON, SampleInst,
+    Wave, fm_route, midi_to_hz,
 };
 
 pub const BLOCK: usize = 64;
 const SUB: usize = 16;
+/// Chorus delay-line length per channel: holds the longest sweep (5.35 ms) at 96 kHz.
+const CHORUS_LEN: usize = 1024;
+/// Chorus sweep, as on the Juno: centre delay and swing, in milliseconds.
+pub const CHORUS_CENTRE_MS: f32 = 3.5;
+pub const CHORUS_SWING_MS: f32 = 1.85;
+
+/// Stereo chorus delay lines; zeroed with the voice, never reallocated.
+#[derive(Clone)]
+struct ChorusBuf([[f32; CHORUS_LEN]; 2]);
+
+impl Default for ChorusBuf {
+    fn default() -> Self {
+        ChorusBuf([[0.0; CHORUS_LEN]; 2])
+    }
+}
 /// Radians of phase modulation at modulator level 1.0.
 const FM_INDEX: f32 = 5.0;
 
@@ -42,7 +58,7 @@ pub struct Voice {
     pub midi_note: Option<(u8, u8)>,
     amp: Env,
     fenv: Env,
-    op_env: [Env; 4],
+    op_env: [Env; FM_OPS],
     // sample state
     pub pos: f64,
     backwards: bool,
@@ -61,9 +77,28 @@ pub struct Voice {
     phaser_phase: f32,
     /// one-pole high-pass state per channel: (last input, last output)
     hp: [(f32, f32); 2],
+    chorus: ChorusBuf,
+    chorus_pos: usize,
+    chorus_phase: f32,
     // fm state
-    fm_phase: [f32; 4],
+    fm_phase: [f32; FM_OPS],
     fb: [f32; 2],
+    drum: DrumState,
+}
+
+/// The drum synth's running state.
+#[derive(Clone, Default)]
+struct DrumState {
+    /// samples since the note started
+    n: u64,
+    /// sample at which a note-off arrived
+    released_at: Option<u64>,
+    body: [f32; 4],
+    metal: [f32; 6],
+    /// noise band-pass and metal high-pass filter states
+    bp: [f32; 2],
+    hp: [f32; 2],
+    click_noise: u32,
 }
 
 #[inline]
@@ -90,7 +125,7 @@ fn xorshift(state: &mut u32) -> f32 {
 }
 
 #[inline]
-fn osc(wave: Wave, t: f32, dt: f32, pw: f32, noise: &mut u32) -> f32 {
+fn osc(wave: Wave, t: f32, dt: f32, pw: f32, wt: (&[f32], f32), noise: &mut u32) -> f32 {
     match wave {
         Wave::Saw => 2.0 * t - 1.0 - poly_blep(t, dt),
         Wave::Square => {
@@ -103,6 +138,7 @@ fn osc(wave: Wave, t: f32, dt: f32, pw: f32, noise: &mut u32) -> f32 {
         Wave::Triangle => 4.0 * (t - 0.5).abs() - 1.0,
         Wave::Sine => (t * TAU).sin(),
         Wave::Noise => xorshift(noise),
+        Wave::Table => crate::instrument::wavetable::read(wt.0, wt.1, t),
     }
 }
 
@@ -258,6 +294,11 @@ impl Voice {
                 r[..n].copy_from_slice(&l[..n]);
                 ok
             }
+            InstrumentKind::Drum(d) => {
+                let ok = self.render_drum(d, sr, &mut l[..n]);
+                r[..n].copy_from_slice(&l[..n]);
+                ok
+            }
             InstrumentKind::MidiOut(_) => {
                 l[..n].fill(0.0);
                 r[..n].fill(0.0);
@@ -373,6 +414,7 @@ impl Voice {
         self.fenv.process(&a.filter_env, sr, &mut fenv[..n]);
         let vel = 1.0 - a.vel_sens + a.vel_sens * self.velocity;
         let drive = 1.0 + a.drive * 6.0;
+        let wt_bank = crate::instrument::wavetable::bank(a.wavetable);
         let drive_norm = 1.0 / drive.tanh().max(0.1);
         let nyq = sr * 0.45;
 
@@ -394,6 +436,8 @@ impl Voice {
         }
 
         let phase_on = a.phaser > 0.0;
+        let chorus_on = a.chorus > 0.0;
+        let chorus_mix = a.chorus.min(1.0);
         let hp_on = a.hpf > 20.5;
         let hp_a = 1.0 / (1.0 + TAU * a.hpf.min(nyq) / sr);
         // cross-mod index: osc2 swings osc1's frequency by up to ±4× at full depth
@@ -415,8 +459,24 @@ impl Voice {
                     a.phaser_rate * (end - i) as f32 / sr,
                 );
             }
+            // chorus delays for this sub-block: a triangle sweep, the right side inverted
+            let mut cd = [0.0f32; 2];
+            if chorus_on {
+                for (c, d) in cd.iter_mut().enumerate() {
+                    let ph = (self.chorus_phase + c as f32 * 0.5).fract();
+                    let tri = 1.0 - 4.0 * (ph - 0.5).abs();
+                    *d = (CHORUS_CENTRE_MS + CHORUS_SWING_MS * tri) * sr / 1000.0;
+                }
+                wrap(
+                    &mut self.chorus_phase,
+                    a.chorus_rate * (end - i) as f32 / sr,
+                );
+            }
             // control-rate values for this sub-block
-            let lfo = (self.lfo_phase * TAU).sin();
+            let mut lfo = (self.lfo_phase * TAU).sin();
+            if a.lfo_delay > 0.0 {
+                lfo *= (self.time / a.lfo_delay).min(1.0);
+            }
             wrap(&mut self.lfo_phase, a.lfo_rate * (end - i) as f32 / sr);
             let pitch_env = a.pitch_env_amount * (-self.time / a.pitch_env_decay.max(0.001)).exp();
             let pitch = self.pitch + pitch_env + lfo * a.lfo_pitch;
@@ -429,6 +489,10 @@ impl Voice {
             }
             let dt_sub = dt1[0] * 0.5;
             let pw = (a.pulse_width + lfo * a.lfo_pw).clamp(0.05, 0.95);
+            let wt = (
+                wt_bank,
+                (a.wt_pos + a.wt_env * fenv[i] + a.wt_lfo * lfo).clamp(0.0, 1.0),
+            );
             let modulation = a.filter_env_amount * fenv[i] + lfo * a.lfo_cutoff + self.cutoff_oct;
             let oct = modulation + a.key_track * (self.pitch - 60.0) / 12.0;
             let coef_at = |fc: f32, k: f32| {
@@ -454,14 +518,14 @@ impl Voice {
             for j in i..end {
                 let (mut xl, mut xr) = (0.0f32, 0.0f32);
                 for k in 0..uni {
-                    let o2 = osc(a.osc2, self.phase2[k], dt2[k], pw, &mut self.noise);
+                    let o2 = osc(a.osc2, self.phase2[k], dt2[k], pw, wt, &mut self.noise);
                     // cross-mod: osc2 bends osc1's rate (through zero at high depth)
                     let d1 = if xmod > 0.0 {
                         (dt1[k] * (1.0 + xmod * o2)).clamp(-0.49, 0.49)
                     } else {
                         dt1[k]
                     };
-                    let o1 = osc(a.osc1, self.phase1[k], d1.abs(), pw, &mut self.noise);
+                    let o1 = osc(a.osc1, self.phase1[k], d1.abs(), pw, wt, &mut self.noise);
                     self.phase1[k] += d1;
                     let wrapped = self.phase1[k] >= 1.0;
                     if wrapped {
@@ -519,6 +583,21 @@ impl Voice {
                         *y = *y * (1.0 - 0.5 * d) + x * 0.5 * d;
                     }
                 }
+                if chorus_on {
+                    let pos = self.chorus_pos;
+                    for (c, y) in [&mut yl, &mut yr].into_iter().enumerate() {
+                        let buf = &mut self.chorus.0[c];
+                        buf[pos] = *y;
+                        // linear interpolation `cd` samples back
+                        let back = pos as f32 + CHORUS_LEN as f32 - cd[c];
+                        let i0 = back.floor();
+                        let t = back - i0;
+                        let i0 = i0 as usize % CHORUS_LEN;
+                        let wet = buf[i0] + (buf[(i0 + 1) % CHORUS_LEN] - buf[i0]) * t;
+                        *y = *y * (1.0 - 0.5 * chorus_mix) + wet * 0.5 * chorus_mix;
+                    }
+                    self.chorus_pos = (pos + 1) % CHORUS_LEN;
+                }
                 let amp = env[j] * vel * 0.5;
                 l[j] = yl * amp;
                 r[j] = yr * amp;
@@ -543,67 +622,152 @@ impl Voice {
         alive
     }
 
+    fn render_drum(&mut self, d: &Drum, sr: f32, out: &mut [f32]) -> bool {
+        use crate::instrument::drum::{CLICK_TAU, DECAY_60DB, METAL_RATIOS};
+        let nyq = sr * 0.45;
+        let coef = |fc: f32, k: f32| -> SvfCoef {
+            let g = (PI * fc.clamp(20.0, nyq) / sr).tan();
+            let a1 = 1.0 / (1.0 + g * (g + k));
+            (a1, g * a1, g * g * a1, k)
+        };
+        let bp = coef(d.noise_freq, d.noise_k());
+        let hp = coef(d.metal_hpf, std::f32::consts::SQRT_2);
+        let vel = 1.0 - d.vel_sens + d.vel_sens * self.velocity;
+        let drive = 1.0 + d.drive * 4.0;
+        let drive_norm = 1.0 / drive.tanh();
+        let st = &mut self.drum;
+        if st.click_noise == 0 {
+            st.click_noise = self.noise.rotate_left(16) | 1;
+        }
+        if self.released && st.released_at.is_none() {
+            st.released_at = Some(st.n);
+        }
+        let rate = |decay: f32| DECAY_60DB / (decay.max(0.001) * sr);
+        let body_rate = d.modes.map(|m| rate(m.decay));
+        let (noise_rate, metal_rate) = (rate(d.noise_decay), rate(d.metal_decay));
+        let click_rate = 1.0 / (CLICK_TAU * sr);
+        let choke_rate = if d.choke > 0.0 { rate(d.choke) } else { 0.0 };
+        let metal_inc = METAL_RATIOS.map(|r| (d.metal_freq * r / sr).min(0.49));
+        let mut i = 0;
+        while i < out.len() {
+            let end = (i + SUB).min(out.len());
+            // the body's pitch, at control rate
+            let t = st.n as f32 / sr;
+            let bend = d.bend * (-t / d.bend_decay.max(0.001)).exp();
+            let f = d.tone * ((d.key_track * (self.pitch - 60.0) + bend) / 12.0).exp2();
+            let inc = d.modes.map(|m| (f * m.ratio / sr).min(0.49));
+            for y in &mut out[i..end] {
+                let k = st.n as f32;
+                let mut v = 0.0;
+                for (m, mode) in d.modes.iter().enumerate() {
+                    if mode.level > 0.0 {
+                        v += (st.body[m] * TAU).sin() * mode.level * (-body_rate[m] * k).exp();
+                        wrap(&mut st.body[m], inc[m]);
+                    }
+                }
+                if d.noise > 0.0 {
+                    let x = xorshift(&mut self.noise);
+                    let b = svf(&mut st.bp, x, bp).1 * bp.3;
+                    v += b * d.noise * (-noise_rate * k).exp();
+                }
+                if d.metal > 0.0 {
+                    let mut m = 0.0;
+                    for (p, &dt) in st.metal.iter_mut().zip(&metal_inc) {
+                        m += osc(Wave::Square, *p, dt, 0.5, (&[], 0.0), &mut 0);
+                        wrap(p, dt);
+                    }
+                    let h = svf(&mut st.hp, m / 6.0, hp).2;
+                    v += h * d.metal * (-metal_rate * k).exp();
+                }
+                if d.click > 0.0 {
+                    v += xorshift(&mut st.click_noise) * d.click * (-click_rate * k).exp();
+                }
+                if d.drive > 0.0 {
+                    v = (v * drive).tanh() * drive_norm;
+                }
+                if let Some(r) = st.released_at
+                    && choke_rate > 0.0
+                {
+                    v *= (-choke_rate * (k - r as f32).max(0.0)).exp();
+                }
+                *y = v * vel * 0.5;
+                st.n += 1;
+            }
+            i = end;
+        }
+        // still audible: the loudest component's envelope above -80 dB
+        let k = st.n as f32;
+        let mut level: f32 = d
+            .modes
+            .iter()
+            .zip(body_rate)
+            .map(|(m, r)| m.level * (-r * k).exp())
+            .fold(0.0, f32::max);
+        level = level
+            .max(d.noise * (-noise_rate * k).exp())
+            .max(d.metal * (-metal_rate * k).exp())
+            .max(d.click * (-click_rate * k).exp());
+        if let Some(r) = st.released_at
+            && choke_rate > 0.0
+        {
+            level *= (-choke_rate * (k - r as f32)).exp();
+        }
+        if st.bp.iter().chain(&st.hp).any(|x| !x.is_finite()) {
+            st.bp = [0.0; 2];
+            st.hp = [0.0; 2];
+        }
+        level > 1e-4
+    }
+
     fn render_fm(&mut self, f: &Fm, sr: f32, out: &mut [f32]) -> bool {
         let n = out.len();
-        let mut envs = [[0.0f32; BLOCK]; 4];
-        let carriers = fm_carriers(f.algorithm);
+        let route = fm_route(f.algorithm);
+        let mut envs = [[0.0f32; BLOCK]; FM_OPS];
         let mut alive = false;
-        for (k, e) in envs.iter_mut().enumerate() {
-            let a = self.op_env[k].process(&f.ops[k].env, sr, &mut e[..n]);
-            if carriers.contains(&k) && a {
+        for &k in route.order {
+            let a = self.op_env[k].process(&f.ops[k].env, sr, &mut envs[k][..n]);
+            if route.is_carrier(k) && a {
                 alive = true;
             }
         }
         let base = midi_to_hz(self.pitch);
-        let mut inc = [0.0f32; 4];
-        let mut lvl = [0.0f32; 4];
-        for k in 0..4 {
+        let mut inc = [0.0f32; FM_OPS];
+        let mut lvl = [0.0f32; FM_OPS];
+        // each operator's modulators, as a short list
+        let mut mods = [[0usize; FM_OPS]; FM_OPS];
+        let mut n_mods = [0usize; FM_OPS];
+        for &k in route.order {
             let op = &f.ops[k];
             inc[k] = (base * op.ratio * (op.detune / 1200.0).exp2() / sr).min(0.49);
             lvl[k] = op.level * (1.0 - op.vel_sens + op.vel_sens * self.velocity);
+            for j in route.modulators(k) {
+                mods[k][n_mods[k]] = j;
+                n_mods[k] += 1;
+            }
         }
-        let norm = 1.0 / (carriers.len() as f32).sqrt();
+        let norm = 1.0 / (route.carrier_count() as f32).sqrt();
         let fb_amt = f.feedback * PI;
         for i in 0..n {
-            let ph = self.fm_phase;
-            let opv = |k: usize, m: f32| (ph[k] * TAU + m).sin() * lvl[k] * envs[k][i];
-            let fbm = fb_amt * (self.fb[0] + self.fb[1]) * 0.5;
-            let o0 = opv(0, fbm);
+            let mut o = [0.0f32; FM_OPS];
+            let mut y = 0.0;
+            for &k in route.order {
+                let mut m = 0.0;
+                for &j in &mods[k][..n_mods[k]] {
+                    m += o[j];
+                }
+                m *= FM_INDEX;
+                if k == route.fb_to {
+                    m += fb_amt * (self.fb[0] + self.fb[1]) * 0.5;
+                }
+                o[k] = (self.fm_phase[k] * TAU + m).sin() * lvl[k] * envs[k][i];
+                if route.is_carrier(k) {
+                    y += o[k];
+                }
+            }
             self.fb[1] = self.fb[0];
-            self.fb[0] = o0;
-            let m = FM_INDEX;
-            let y = match f.algorithm {
-                0 => {
-                    let o1 = opv(1, o0 * m);
-                    let o2 = opv(2, o1 * m);
-                    opv(3, o2 * m)
-                }
-                1 => {
-                    let o1 = opv(1, 0.0);
-                    let o2 = opv(2, (o0 + o1) * m);
-                    opv(3, o2 * m)
-                }
-                2 => {
-                    let o1 = opv(1, 0.0);
-                    let o2 = opv(2, o1 * m);
-                    opv(3, (o0 + o2) * m)
-                }
-                3 => {
-                    let o1 = opv(1, o0 * m);
-                    let o2 = opv(2, 0.0);
-                    opv(3, (o1 + o2) * m)
-                }
-                4 => {
-                    let o1 = opv(1, o0 * m);
-                    let o2 = opv(2, 0.0);
-                    o1 + opv(3, o2 * m)
-                }
-                5 => opv(1, o0 * m) + opv(2, o0 * m) + opv(3, o0 * m),
-                6 => opv(1, o0 * m) + opv(2, 0.0) + opv(3, 0.0),
-                _ => o0 + opv(1, 0.0) + opv(2, 0.0) + opv(3, 0.0),
-            };
+            self.fb[0] = o[route.fb_from];
             out[i] = y * norm * 0.5;
-            for k in 0..4 {
+            for &k in route.order {
                 wrap(&mut self.fm_phase[k], inc[k]);
             }
         }
@@ -638,7 +802,7 @@ mod tests {
 
     #[test]
     fn all_fm_algorithms_bounded_and_audible() {
-        for alg in 0..8 {
+        for alg in 0..crate::instrument::FM_ALGORITHMS.len() as u8 {
             let mut inst = presets::fm_bell();
             if let InstrumentKind::Fm(f) = &mut inst.kind {
                 f.algorithm = alg;

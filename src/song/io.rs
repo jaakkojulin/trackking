@@ -10,7 +10,10 @@ use serde::{Deserialize, Serialize};
 use super::Song;
 
 const FORMAT: &str = "trackking";
-const VERSION: u32 = 1;
+/// Song format version. 2: FM instruments have six operators (version 1 files, with four,
+/// still load); analog instruments gained chorus, LFO delay and wavetables; drum instruments.
+/// Older Trackking (0.2.x) reads only version 1.
+const VERSION: u32 = 2;
 
 #[derive(Serialize, Deserialize)]
 struct FileHeader<S> {
@@ -80,16 +83,21 @@ pub fn convert(input: &Path, out: &Path) -> Result<()> {
 }
 
 fn parse(text: &str) -> Result<Song> {
-    let file: FileHeader<Song> = ron::from_str(text).context("parsing song")?;
-    if file.format != FORMAT {
+    // the header first: a song from a newer version may not parse as this version's Song,
+    // and saying so beats a parse error
+    let header: FileHeader<serde::de::IgnoredAny> =
+        ron::from_str(text).context("not a trackking song")?;
+    if header.format != FORMAT {
         bail!("not a trackking song");
     }
-    if file.version > VERSION {
+    if header.version > VERSION {
         bail!(
-            "song was saved by a newer version (format v{})",
-            file.version
+            "this song was saved by a newer Trackking (song format v{}; this version reads up \
+             to v{VERSION}): update Trackking to open it",
+            header.version
         );
     }
+    let file: FileHeader<Song> = ron::from_str(text).context("parsing song")?;
     let mut song = file.song;
     song.sanitize();
     Ok(song)
@@ -139,6 +147,17 @@ mod tests {
         std::fs::write(&ron_path, &edited[..edited.len() / 2]).unwrap();
         assert!(convert(&ron_path, &dir.join("bad.tkk")).is_err());
         assert!(!dir.join("bad.tkk").exists());
+        // a song from a newer version is reported as such, even if it would not parse
+        let future = text.replacen("version: 2", "version: 99", 1).replacen(
+            "name:",
+            "unknown_new_field: [1, 2], name:",
+            1,
+        );
+        let err = format!("{:#}", parse(&future).unwrap_err());
+        assert!(
+            err.contains("newer Trackking") && err.contains("v99"),
+            "{err}"
+        );
         // saving to a .ron path writes plain text
         save(&song, &ron_path).unwrap();
         assert!(

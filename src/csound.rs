@@ -19,9 +19,10 @@ use base64::Engine as _;
 use crate::engine::fx::FxSettings;
 use crate::engine::record::{Recorder, VoiceRec};
 use crate::export::{ExportOptions, Progress, render_recorded};
+use crate::instrument::drum::Drum;
 use crate::instrument::{
-    Adsr, Analog, FilterType, Fm, Instrument, InstrumentKind, LoopMode, MAX_UNISON, SampleInst,
-    Wave, fm_carriers,
+    Adsr, Analog, FM_OPS, FilterType, Fm, Instrument, InstrumentKind, LoopMode, MAX_UNISON,
+    SampleInst, Wave, fm_route, wavetable,
 };
 use crate::song::Song;
 
@@ -33,6 +34,8 @@ const COLS: usize = 5;
 const TABLE_MAX: usize = 60_000;
 const FIRST_TABLE: usize = 1000;
 const DELAY_TABLE: usize = 999;
+/// Wavetable bank `b` is table `WT_TABLE + b`.
+const WT_TABLE: usize = 900;
 /// Radians of phase modulation at modulator level 1.0 (`voice::FM_INDEX`).
 const FM_INDEX: f32 = 5.0;
 /// Engine reverb tuning (`engine::fx`).
@@ -128,7 +131,12 @@ pub fn csd(
         let no = (i + 1) as u8;
         let body = match &inst.kind {
             InstrumentKind::Analog(a) => Some(analog(a, srf)),
-            InstrumentKind::Fm(f) => Some(fm(f, srf)),
+            InstrumentKind::Fm(f) => {
+                let (prelude, body) = fm(no, f, srf);
+                o.push_str(&prelude);
+                Some(body)
+            }
+            InstrumentKind::Drum(d) => Some(drum(d, srf)),
             InstrumentKind::Sample(s) if s.data.frames() > 0 => Some(sample(no, s)),
             InstrumentKind::MidiOut(_) => {
                 let _ = writeln!(
@@ -150,6 +158,7 @@ pub fn csd(
             match inst.kind {
                 InstrumentKind::Analog(_) => "analog",
                 InstrumentKind::Fm(_) => "FM",
+                InstrumentKind::Drum(_) => "drum",
                 _ => "sample",
             }
         );
@@ -294,6 +303,18 @@ opcode tkAuto, kkkk, iii
 endop
 
 ; FM operator 1 with self-feedback (average of its last two outputs), sample for sample.
+opcode tkWt, a, aki
+  ; wavetable oscillator: phase, position 0..1, table of 64 waves of 256 (+1 guard) samples
+  aph, kpos, ifn xin
+  kf = kpos * 63
+  kf0 = min(int(kf), 62)
+  kfr = kf - kf0
+  aix = aph * 256
+  a0 tablei aix + kf0 * 257, ifn
+  a1 tablei aix + (kf0 + 1) * 257, ifn
+  xout a0 + (a1 - a0) * kfr
+endop
+
 opcode tkFbOp, a, kiai
   kcps, ilvl, aenv, ifb xin
   setksmps 1
@@ -349,6 +370,7 @@ fn shape(var: &str, wave: Wave, aph: &str, seed: &str) -> String {
         Wave::Triangle => format!("  {var} = 4 * abs({aph} - 0.5) - 1\n"),
         Wave::Sine => format!("  {var} = sin({aph} * 6.283185307179586)\n"),
         Wave::Noise => format!("  {var} rand 1, {seed}, 1\n"),
+        Wave::Table => format!("  {var} tkWt {aph}, kwp, iwt\n"),
     }
 }
 
@@ -362,7 +384,16 @@ fn vco(var: &str, wave: Wave, cps: &str, ph: f32, seed: &str) -> String {
         Wave::Triangle => format!("  {var} vco2 1, {cps}, 12, 0, {}\n", n((ph + 0.25).fract())),
         Wave::Sine => format!("  {var} oscili 1, {cps}, -1, {}\n", n(ph)),
         Wave::Noise => format!("  {var} rand 1, {seed}, 1\n"),
+        Wave::Table => format!(
+            "  {var}p phasor {cps}, {}\n  {var} tkWt {var}p, kwp, iwt\n",
+            n(ph)
+        ),
     }
+}
+
+/// Does this instrument read a wavetable?
+fn uses_table(a: &Analog) -> bool {
+    a.osc1 == Wave::Table || a.osc2 == Wave::Table
 }
 
 fn analog(a: &Analog, sr: f32) -> String {
@@ -372,24 +403,37 @@ fn analog(a: &Analog, sr: f32) -> String {
     let vs = a.vel_sens;
     let _ = writeln!(s, "  ivel = {} + {} * p7", n(1.0 - vs), n(vs));
     s.push_str(&env("aenv", &a.amp_env));
-    let use_fenv = a.filter_env_amount != 0.0 || a.osc2_env != 0.0;
+    let table = uses_table(a);
+    let use_fenv = a.filter_env_amount != 0.0 || a.osc2_env != 0.0 || (table && a.wt_env != 0.0);
     if use_fenv {
         s.push_str(&env("afenv", &a.filter_env));
         s.push_str("  kfenv downsamp afenv\n");
     }
-    let use_lfo = a.lfo_pitch != 0.0 || a.lfo_cutoff != 0.0 || a.lfo_pw != 0.0;
+    let use_lfo =
+        a.lfo_pitch != 0.0 || a.lfo_cutoff != 0.0 || a.lfo_pw != 0.0 || (table && a.wt_lfo != 0.0);
+    // time since the note started, at the start of each control period
+    let need_time = a.pitch_env_amount != 0.0 || (use_lfo && a.lfo_delay > 0.0);
+    if need_time {
+        s.push_str("  ktime init 0\n");
+    }
     if use_lfo {
         let _ = writeln!(s, "  klfo oscili 1, {}", n(a.lfo_rate));
+        if a.lfo_delay > 0.0 {
+            let _ = writeln!(s, "  klfo = klfo * min(ktime / {}, 1)", n(a.lfo_delay));
+        }
     }
     let mut kp = String::from("kpitch");
     if a.pitch_env_amount != 0.0 {
         let _ = writeln!(
             s,
-            "  ktime init 0\n  kpenv = {} * exp(-ktime / {})\n  ktime += ksmps / sr",
+            "  kpenv = {} * exp(-ktime / {})",
             n(a.pitch_env_amount),
             n(a.pitch_env_decay.max(0.001))
         );
         kp.push_str(" + kpenv");
+    }
+    if need_time {
+        s.push_str("  ktime += ksmps / sr\n");
     }
     if use_lfo && a.lfo_pitch != 0.0 {
         let _ = write!(kp, " + klfo * {}", n(a.lfo_pitch));
@@ -406,6 +450,20 @@ fn analog(a: &Analog, sr: f32) -> String {
         String::new()
     };
     let _ = writeln!(s, "  kpw limit {}{pw_lfo}, 0.05, 0.95", n(a.pulse_width));
+    if table {
+        let mut kwp = n(a.wt_pos);
+        if use_fenv && a.wt_env != 0.0 {
+            let _ = write!(kwp, " + {} * kfenv", n(a.wt_env));
+        }
+        if use_lfo && a.wt_lfo != 0.0 {
+            let _ = write!(kwp, " + {} * klfo", n(a.wt_lfo));
+        }
+        let _ = writeln!(
+            s,
+            "  kwp limit {kwp}, 0, 1\n  iwt = {}",
+            WT_TABLE + a.wavetable.min(wavetable::NAMES.len() as u8 - 1) as usize
+        );
+    }
 
     // unison layout, as in the engine
     let uni = (a.unison as usize).clamp(1, MAX_UNISON);
@@ -627,14 +685,130 @@ fn analog(a: &Analog, sr: f32) -> String {
             );
         }
     }
+    if a.chorus > 0.0 {
+        // Juno-style: triangle-swept delays, the right side swept the opposite way
+        let m = a.chorus.min(1.0);
+        let _ = writeln!(s, "  kchp phasor {}", n(a.chorus_rate));
+        for (c, ch) in ["ayl", "ayr"].iter().enumerate() {
+            let _ = writeln!(
+                s,
+                "  kcd{c} = {centre} + {swing} * (1 - 4 * abs(frac(kchp + {off}) - 0.5))\n  \
+                 acw{c} vdelay {ch}, a(kcd{c}), 10\n  {ch} = {ch} * {dry} + acw{c} * {wet}",
+                centre = n(crate::engine::voice::CHORUS_CENTRE_MS),
+                swing = n(crate::engine::voice::CHORUS_SWING_MS),
+                off = n(c as f32 * 0.5),
+                dry = n(1.0 - 0.5 * m),
+                wet = n(0.5 * m)
+            );
+        }
+    }
     s.push_str("  aamp = aenv * ivel * 0.5\n  aL = ayl * aamp\n  aR = ayr * aamp\n");
     s
 }
 
-fn fm(f: &Fm, sr: f32) -> String {
+/// A drum: the engine's drum synth, component by component (see `instrument::drum`).
+fn drum(d: &Drum, sr: f32) -> String {
+    use crate::instrument::drum::{CLICK_TAU, DECAY_60DB, METAL_RATIOS};
+    let nyq = sr * 0.45;
+    let fmax = n(0.49 * sr);
+    let rate = |decay: f32| n(DECAY_60DB / decay.max(0.001));
+    let mut s = String::new();
+    let _ = writeln!(
+        s,
+        "  ivel = {} + {} * p7\n  atm linseg 0, 36000, 36000\n  ktm downsamp atm",
+        n(1.0 - d.vel_sens),
+        n(d.vel_sens)
+    );
+    let _ = writeln!(
+        s,
+        "  kf = {} * 2 ^ (({} * (kpitch - 60) + {} * exp(-ktm / {})) / 12)",
+        n(d.tone),
+        n(d.key_track),
+        n(d.bend),
+        n(d.bend_decay.max(0.001))
+    );
+    let mut parts = Vec::new();
+    for (m, mode) in d.modes.iter().enumerate() {
+        if mode.level > 0.0 {
+            let _ = writeln!(
+                s,
+                "  abp{m} phasor min(kf * {}, {fmax})\n  \
+                 ab{m} = sin(abp{m} * 6.283185307179586) * {} * exp(-atm * {})",
+                n(mode.ratio),
+                n(mode.level),
+                rate(mode.decay)
+            );
+            parts.push(format!("ab{m}"));
+        }
+    }
+    if d.noise > 0.0 {
+        let _ = writeln!(
+            s,
+            "  anz rand 1, p10, 1\n  anb zdf_2pole anz, {}, {}, 3\n  anb = anb * {} * exp(-atm * {})",
+            n(d.noise_freq.clamp(20.0, nyq)),
+            n(1.0 / d.noise_k()),
+            n(d.noise),
+            rate(d.noise_decay)
+        );
+        parts.push("anb".into());
+    }
+    if d.metal > 0.0 {
+        let mut sum = Vec::new();
+        for (k, r) in METAL_RATIOS.iter().enumerate() {
+            let _ = writeln!(
+                s,
+                "  amt{k} vco2 1, {}, 2, 0.5",
+                n((d.metal_freq * r).min(0.49 * sr))
+            );
+            sum.push(format!("amt{k}"));
+        }
+        let _ = writeln!(
+            s,
+            "  amh zdf_2pole ({}) / 6, {}, 0.7071067811865476, 1\n  amh = amh * {} * exp(-atm * {})",
+            sum.join(" + "),
+            n(d.metal_hpf.clamp(20.0, nyq)),
+            n(d.metal),
+            rate(d.metal_decay)
+        );
+        parts.push("amh".into());
+    }
+    if d.click > 0.0 {
+        let _ = writeln!(
+            s,
+            "  acl rand 1, frac(p10 + 0.5), 1\n  acl = acl * {} * exp(-atm / {})",
+            n(d.click),
+            n(CLICK_TAU)
+        );
+        parts.push("acl".into());
+    }
+    if parts.is_empty() {
+        parts.push("a(0)".into());
+    }
+    let _ = writeln!(s, "  ay = {}", parts.join(" + "));
+    if d.drive > 0.0 {
+        let dr = 1.0 + d.drive * 4.0;
+        let _ = writeln!(s, "  ay = tanh(ay * {}) * {}", n(dr), n(1.0 / dr.tanh()));
+    }
+    if d.choke > 0.0 {
+        // p8: the note-off, in frames from the start (-1 = none)
+        let _ = writeln!(
+            s,
+            "  ichk = (p8 >= 0 ? 1 : 0)\n  ay = ay * exp(-ichk * {} * limit(atm * sr - p8, 0, 1e12) / sr)",
+            rate(d.choke)
+        );
+    }
+    s.push_str("  aL = ay * ivel * 0.5\n  aR = aL\n");
+    s
+}
+
+/// An FM instrument's body, and the opcode it needs first (if any): DX7 algorithms 4 and 6
+/// feed back through a chain of operators, which needs its own sample-by-sample loop.
+fn fm(no: u8, f: &Fm, sr: f32) -> (String, String) {
+    let route = fm_route(f.algorithm);
     let mut s = String::from("  kcps = cpsmidinn(kpitch)\n");
     let fmax = n(0.49 * sr);
-    for (k, op) in f.ops.iter().enumerate() {
+    for &k in route.order {
+        let op = &f.ops[k];
         s.push_str(&env(&format!("ae{k}"), &op.env));
         let _ = writeln!(
             s,
@@ -645,66 +819,103 @@ fn fm(f: &Fm, sr: f32) -> String {
             n(op.ratio * (op.detune / 1200.0).exp2())
         );
     }
-    // operator 1, with feedback if any
-    if f.feedback > 0.0 {
-        let _ = writeln!(s, "  ao0 tkFbOp kc0, ilv0, ae0, {}", n(f.feedback * PI));
-    } else {
-        s.push_str(&fm_op(0, ""));
+    let fb = f.feedback > 0.0;
+    let mut done = [false; FM_OPS];
+    let mut prelude = String::new();
+    if fb && route.fb_from != route.fb_to {
+        // the chain from the operator fed back into, down to the one whose output feeds back
+        let mut chain = vec![route.fb_to];
+        while *chain.last().unwrap() != route.fb_from {
+            let last = *chain.last().unwrap();
+            let next = (0..FM_OPS)
+                .find(|&k| route.mods[k] >> last & 1 == 1)
+                .expect("feedback chain is connected");
+            chain.push(next);
+        }
+        prelude = fm_loop(no, &chain, &route.mods);
+        let outs: Vec<String> = chain.iter().map(|k| format!("ao{k}")).collect();
+        let list = |p: &str| chain.iter().map(|k| format!("{p}{k}")).collect::<Vec<_>>();
+        let _ = writeln!(
+            s,
+            "  {} tkFmLoop{no} {}, {}, {}, {}",
+            outs.join(", "),
+            list("kc").join(", "),
+            list("ilv").join(", "),
+            list("ae").join(", "),
+            n(f.feedback * PI)
+        );
+        for &k in &chain {
+            done[k] = true;
+        }
     }
-    let m = "ao0";
-    let alg = f.algorithm.min(7);
-    let y = match alg {
-        0 => {
-            s.push_str(&fm_op(1, m));
-            s.push_str(&fm_op(2, "ao1"));
-            s.push_str(&fm_op(3, "ao2"));
-            "ao3".to_string()
+    for &k in route.order {
+        if done[k] {
+            continue;
         }
-        1 => {
-            s.push_str(&fm_op(1, ""));
-            s.push_str(&fm_op(2, "(ao0 + ao1)"));
-            s.push_str(&fm_op(3, "ao2"));
-            "ao3".into()
+        if fb && k == route.fb_to {
+            // self-feedback; the DX7 never modulates its feedback operator from elsewhere
+            let _ = writeln!(
+                s,
+                "  ao{k} tkFbOp kc{k}, ilv{k}, ae{k}, {}",
+                n(f.feedback * PI)
+            );
+            continue;
         }
-        2 => {
-            s.push_str(&fm_op(1, ""));
-            s.push_str(&fm_op(2, "ao1"));
-            s.push_str(&fm_op(3, "(ao0 + ao2)"));
-            "ao3".into()
-        }
-        3 => {
-            s.push_str(&fm_op(1, m));
-            s.push_str(&fm_op(2, ""));
-            s.push_str(&fm_op(3, "(ao1 + ao2)"));
-            "ao3".into()
-        }
-        4 => {
-            s.push_str(&fm_op(1, m));
-            s.push_str(&fm_op(2, ""));
-            s.push_str(&fm_op(3, "ao2"));
-            "ao1 + ao3".into()
-        }
-        5 => {
-            s.push_str(&fm_op(1, m));
-            s.push_str(&fm_op(2, m));
-            s.push_str(&fm_op(3, m));
-            "ao1 + ao2 + ao3".into()
-        }
-        6 => {
-            s.push_str(&fm_op(1, m));
-            s.push_str(&fm_op(2, ""));
-            s.push_str(&fm_op(3, ""));
-            "ao1 + ao2 + ao3".into()
-        }
-        _ => {
-            s.push_str(&fm_op(1, ""));
-            s.push_str(&fm_op(2, ""));
-            s.push_str(&fm_op(3, ""));
-            "ao0 + ao1 + ao2 + ao3".into()
-        }
-    };
-    let norm = 1.0 / (fm_carriers(alg).len() as f32).sqrt() * 0.5;
-    let _ = writeln!(s, "  aL = ({y}) * {}\n  aR = aL", n(norm));
+        let m: Vec<String> = route.modulators(k).map(|j| format!("ao{j}")).collect();
+        let m = match m.len() {
+            0 => String::new(),
+            1 => m[0].clone(),
+            _ => format!("({})", m.join(" + ")),
+        };
+        s.push_str(&fm_op(k, &m));
+    }
+    let y: Vec<String> = route
+        .order
+        .iter()
+        .filter(|&&k| route.is_carrier(k))
+        .map(|k| format!("ao{k}"))
+        .collect();
+    let norm = 1.0 / (route.carrier_count() as f32).sqrt() * 0.5;
+    let _ = writeln!(s, "  aL = ({}) * {}\n  aR = aL", y.join(" + "), n(norm));
+    (prelude, s)
+}
+
+/// A sample-by-sample opcode for a feedback loop through `chain` (top operator first): each
+/// operator modulates the next, and the last one's output feeds back into the first.
+fn fm_loop(no: u8, chain: &[usize], mods: &[u8; FM_OPS]) -> String {
+    let len = chain.len();
+    let list = |p: &str| chain.iter().map(|k| format!("{p}{k}")).collect::<Vec<_>>();
+    let mut s = format!(
+        "opcode tkFmLoop{no}, {}, {}{}{}i\n  {}, {}, {}, ifb xin\n  setksmps 1\n  kf0 init 0\n  kf1 init 0\n",
+        "a".repeat(len),
+        "k".repeat(len),
+        "i".repeat(len),
+        "a".repeat(len),
+        list("kc").join(", "),
+        list("il").join(", "),
+        list("ae").join(", "),
+    );
+    for &k in chain {
+        let _ = writeln!(s, "  kph{k} init 0\n  ke{k} downsamp ae{k}");
+    }
+    for (i, &k) in chain.iter().enumerate() {
+        let m = if i == 0 {
+            "ifb * (kf0 + kf1) * 0.5".to_string()
+        } else {
+            debug_assert!(mods[k] >> chain[i - 1] & 1 == 1);
+            format!("ko{} * {}", chain[i - 1], n(FM_INDEX))
+        };
+        let _ = writeln!(
+            s,
+            "  ko{k} = sin(kph{k} * 6.283185307179586 + {m}) * il{k} * ke{k}"
+        );
+    }
+    let _ = writeln!(s, "  kf1 = kf0\n  kf0 = ko{}", chain[len - 1]);
+    for &k in chain {
+        let _ = writeln!(s, "  kph{k} = frac(kph{k} + kc{k} / sr)");
+    }
+    let outs: Vec<String> = chain.iter().map(|k| format!("a(ko{k})")).collect();
+    let _ = writeln!(s, "  xout {}\nendop\n", outs.join(", "));
     s
 }
 
@@ -829,7 +1040,7 @@ fn reverb(fx: &FxSettings, sr: f32) -> String {
 /// Whether a recorded voice is worth a score line (audible instrument, nonzero gain).
 fn exported(song: &Song, v: &VoiceRec) -> bool {
     let audible = match song.instrument(v.inst).map(|i| &i.kind) {
-        Some(InstrumentKind::Analog(_) | InstrumentKind::Fm(_)) => true,
+        Some(InstrumentKind::Analog(_) | InstrumentKind::Fm(_) | InstrumentKind::Drum(_)) => true,
         Some(InstrumentKind::Sample(s)) => s.data.frames() > 0,
         _ => false,
     };
@@ -873,6 +1084,34 @@ fn score(
     let _ = writeln!(o, "; automation: {} voices", place.len());
     for (i, t) in tables.iter().enumerate().filter(|(_, t)| !t.is_empty()) {
         let _ = write!(o, "f {} 0 -{} -2", FIRST_TABLE + i, t.len());
+        for (j, x) in t.iter().enumerate() {
+            o.push_str(if j % COLS == 0 { "  " } else { " " });
+            o.push_str(&n(*x));
+        }
+        o.push('\n');
+    }
+    // wavetable banks the instruments read
+    let mut banks: Vec<u8> = song
+        .instruments
+        .iter()
+        .filter_map(|i| match &i.kind {
+            InstrumentKind::Analog(a) if uses_table(a) => {
+                Some(a.wavetable.min(wavetable::NAMES.len() as u8 - 1))
+            }
+            _ => None,
+        })
+        .collect();
+    banks.sort_unstable();
+    banks.dedup();
+    for b in banks {
+        let t = wavetable::bank(b);
+        let _ = write!(
+            o,
+            "; wavetable {}\nf {} 0 -{} -2",
+            wavetable::NAMES[b as usize],
+            WT_TABLE + b as usize,
+            t.len()
+        );
         for (j, x) in t.iter().enumerate() {
             o.push_str(if j % COLS == 0 { "  " } else { " " });
             o.push_str(&n(*x));
@@ -1170,6 +1409,46 @@ mod tests {
             assert!(d[0].abs() < 1.0, "{name}: level differs by {:.2} dB", d[0]);
             assert!(*m < 2.0, "{name}: spectral balance differs: {d:?}");
         }
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    /// All 40 FM algorithms, with feedback, through the engine and through Csound.
+    #[test]
+    #[ignore]
+    fn fm_algorithms_sound_the_same_in_csound() {
+        if !csound_available() {
+            eprintln!("csound not found; skipping");
+            return;
+        }
+        let dir = std::env::temp_dir().join(format!("tkk-csound-fm-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        use crate::instrument::factory::op;
+        let ops = [
+            op(1.0, 0.0, 0.8, (0.002, 0.8, 0.5, 0.3), 0.5),
+            op(2.0, 3.0, 0.5, (0.002, 0.4, 0.3, 0.3), 0.6),
+            op(1.0, -4.0, 0.6, (0.01, 1.0, 0.6, 0.3), 0.4),
+            op(3.0, 0.0, 0.4, (0.002, 0.3, 0.2, 0.3), 0.7),
+            op(0.5, 2.0, 0.5, (0.05, 0.6, 0.7, 0.3), 0.3),
+            op(7.0, 0.0, 0.3, (0.002, 0.2, 0.1, 0.3), 0.8),
+        ];
+        let mut worst = 0.0f32;
+        for alg in 0..crate::instrument::FM_ALGORITHMS.len() as u8 {
+            let inst = crate::instrument::factory::fm("alg", 0.5, alg, 0.6, ops.clone());
+            let (a, b) = both(song_for(inst), &dir, &format!("a{alg}"));
+            let (pa, pb) = (profile(&a), profile(&b));
+            let d: Vec<f32> = (0..3).map(|k| pb[k] - pa[k]).collect();
+            println!(
+                "{:28} level {:+6.2} dB  low {:+6.2}  high {:+6.2}",
+                crate::instrument::FM_ALGORITHMS[alg as usize],
+                d[0],
+                d[1],
+                d[2]
+            );
+            assert!(d[0].abs() < 1.0, "algorithm {alg}: level differs: {d:?}");
+            assert!(d.iter().all(|x| x.abs() < 2.0), "algorithm {alg}: {d:?}");
+            worst = worst.max(d.iter().fold(0.0f32, |m, x| m.max(x.abs())));
+        }
+        println!("largest difference {worst:.2} dB");
         std::fs::remove_dir_all(dir).ok();
     }
 

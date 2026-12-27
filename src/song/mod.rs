@@ -7,12 +7,20 @@ pub mod cinematic1986;
 #[cfg(test)]
 pub mod demo;
 #[cfg(test)]
+pub mod faultlines;
+#[cfg(test)]
 pub mod gridcity;
+#[cfg(test)]
+pub mod harbourlights;
 pub mod io;
+#[cfg(test)]
+pub mod launchwindow;
 #[cfg(test)]
 pub mod magneticshore;
 #[cfg(test)]
 pub mod neonrain;
+#[cfg(test)]
+pub mod nightcarriage;
 #[cfg(test)]
 pub mod polarorbit;
 #[cfg(test)]

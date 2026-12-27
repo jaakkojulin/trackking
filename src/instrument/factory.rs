@@ -5,7 +5,7 @@
 use super::presets::*;
 use super::*;
 
-pub const CATEGORIES: [&str; 14] = [
+pub const CATEGORIES: [&str; 28] = [
     "Keys",
     "Bass",
     "Leads",
@@ -13,11 +13,25 @@ pub const CATEGORIES: [&str; 14] = [
     "Brass & Winds",
     "Bells & Mallets",
     "Drums",
+    "Rock Kit",
     "Percussion",
     "Rhythm Composer",
     "Techno & Rave",
     "Electro",
     "Jupiter Style",
+    "Juno-6 Style",
+    "Alpha Juno Style",
+    "CS-80 Style",
+    "Mono/Poly Style",
+    "OB-X Style",
+    "Prophet-5 Style",
+    "Minimoog Style",
+    "Polysix Style",
+    "JX-8P Style",
+    "Odyssey Style",
+    "Solina Style",
+    "PPG Wave Style",
+    "DX7 Style",
     "Hits & FX",
     "Init",
 ];
@@ -59,7 +73,19 @@ pub fn op(
     }
 }
 
-pub fn fm(name: &str, volume: f32, algorithm: u8, feedback: f32, ops: [FmOp; 4]) -> Instrument {
+/// An FM instrument from up to six operators (the rest stay at their defaults, unused by the
+/// four-operator algorithms).
+pub fn fm<const N: usize>(
+    name: &str,
+    volume: f32,
+    algorithm: u8,
+    feedback: f32,
+    ops: [FmOp; N],
+) -> Instrument {
+    let mut all: [FmOp; FM_OPS] = Default::default();
+    for (o, x) in all.iter_mut().zip(ops) {
+        *o = x;
+    }
     Instrument {
         volume,
         ..Instrument::new(
@@ -67,10 +93,15 @@ pub fn fm(name: &str, volume: f32, algorithm: u8, feedback: f32, ops: [FmOp; 4])
             InstrumentKind::Fm(Fm {
                 algorithm,
                 feedback,
-                ops,
+                ops: all,
             }),
         )
     }
+}
+
+/// A six-operator FM instrument on DX7 algorithm `alg` (1..=32), ops listed op 1 to op 6.
+pub fn dx(name: &str, volume: f32, alg: u8, feedback: f32, ops: [FmOp; 6]) -> Instrument {
+    fm(name, volume, FM_DX7 + alg - 1, feedback, ops)
 }
 
 /// Analog voice with no filter movement and a plain envelope: the base for most presets.
@@ -2316,6 +2347,18 @@ pub fn factory() -> Vec<Preset> {
             ],
         ),
         (
+            "Rock Kit",
+            vec![
+                drum::rock_kick(),
+                drum::rock_snare(),
+                drum::rock_tom(),
+                drum::rock_hat(),
+                drum::rock_open_hat(),
+                drum::rock_ride(),
+                drum::rock_crash(),
+            ],
+        ),
+        (
             "Percussion",
             vec![
                 cowbell(),
@@ -2401,6 +2444,135 @@ pub fn factory() -> Vec<Preset> {
             ],
         ),
         (
+            "Juno-6 Style",
+            vec![
+                classic::juno_strings(),
+                classic::juno_pwm_pad(),
+                classic::juno_brass(),
+                classic::juno_arp(),
+                classic::juno_lead(),
+                classic::juno_sub_bass(),
+            ],
+        ),
+        (
+            "Alpha Juno Style",
+            vec![
+                classic::aj_hoover(),
+                classic::aj_bell_pad(),
+                classic::aj_pluck(),
+                classic::aj_square_bass(),
+            ],
+        ),
+        (
+            "CS-80 Style",
+            vec![
+                classic::cs_brass(),
+                classic::cs_strings(),
+                classic::cs_vox_pad(),
+                classic::cs_glide_lead(),
+                classic::cs_ring_bell(),
+            ],
+        ),
+        (
+            "Mono/Poly Style",
+            vec![
+                classic::mp_unison_lead(),
+                classic::mp_sync_lead(),
+                classic::mp_xmod_lead(),
+                classic::mp_arp_pluck(),
+                classic::mp_fat_bass(),
+            ],
+        ),
+        (
+            "OB-X Style",
+            vec![
+                classic::obx_brass(),
+                classic::obx_stab(),
+                classic::obx_sweep_pad(),
+                classic::obx_lead(),
+                classic::obx_bass(),
+            ],
+        ),
+        (
+            "Prophet-5 Style",
+            vec![
+                classic::p5_sync_brass(),
+                classic::p5_poly_pad(),
+                classic::p5_polymod_bell(),
+                classic::p5_hollow_pluck(),
+            ],
+        ),
+        (
+            "Minimoog Style",
+            vec![
+                classic::moog_bass(),
+                classic::moog_funk_bass(),
+                classic::moog_lead(),
+                classic::moog_flute(),
+            ],
+        ),
+        (
+            "Polysix Style",
+            vec![
+                classic::polysix_brass(),
+                classic::polysix_strings(),
+                classic::polysix_pwm_pad(),
+                classic::polysix_pluck(),
+                classic::polysix_bass(),
+            ],
+        ),
+        (
+            "JX-8P Style",
+            vec![
+                classic::jx_anthem_brass(),
+                classic::jx_horn_stab(),
+                classic::jx_soft_pad(),
+                classic::jx_metal_bell(),
+                classic::jx_sync_lead(),
+                classic::jx_bass(),
+            ],
+        ),
+        (
+            "Odyssey Style",
+            vec![
+                classic::odyssey_lead(),
+                classic::odyssey_sync_sweep(),
+                classic::odyssey_ring(),
+                classic::odyssey_bass(),
+            ],
+        ),
+        (
+            "Solina Style",
+            vec![
+                classic::solina_strings(),
+                classic::solina_violin(),
+                classic::solina_cello(),
+            ],
+        ),
+        (
+            "PPG Wave Style",
+            vec![
+                classic::ppg_glass_sweep(),
+                classic::ppg_vocal_pad(),
+                classic::ppg_harmonic_pluck(),
+                classic::ppg_pulse_lead(),
+                classic::ppg_organ_wave(),
+                classic::ppg_sync_bass(),
+            ],
+        ),
+        (
+            "DX7 Style",
+            vec![
+                classic::dx_tine_piano(),
+                classic::dx_grand(),
+                classic::dx_tubular_bells(),
+                classic::dx_harp(),
+                classic::dx_brass(),
+                classic::dx_glass_pad(),
+                classic::dx_bass(),
+            ],
+        ),
+        (
             "Hits & FX",
             vec![
                 orchestra_hit(),
@@ -2448,12 +2620,25 @@ fn default_sends(category: &str, i: &mut Instrument) {
         (_, "JP Strings" | "JP Sweep Pad") => (0.0, 0.45),
         (_, "JP Sync Lead" | "JP Unison Lead") => (0.25, 0.3),
         ("Jupiter Style", _) => (0.05, 0.3),
+        (_, "Juno Arp" | "AJ Pluck" | "MP Arp Pluck") => (0.3, 0.2),
+        (_, n) if n.ends_with("Bass") => (0.0, 0.05),
+        (_, n) if n.contains("Lead") => (0.25, 0.3),
+        (_, n) if n.contains("Pad") || n.contains("Strings") => (0.0, 0.45),
+        (_, n) if n.contains("Bell") => (0.15, 0.4),
+        (
+            "Juno-6 Style" | "Alpha Juno Style" | "CS-80 Style" | "Mono/Poly Style" | "OB-X Style"
+            | "Prophet-5 Style" | "Minimoog Style" | "Polysix Style" | "JX-8P Style"
+            | "Odyssey Style" | "Solina Style" | "PPG Wave Style" | "DX7 Style",
+            _,
+        ) => (0.05, 0.3),
         ("Pads & Strings", _) => (0.0, 0.4),
         ("Bells & Mallets", _) => (0.15, 0.35),
         ("Leads", _) => (0.2, 0.25),
         ("Brass & Winds", _) => (0.05, 0.3),
         ("Keys", _) => (0.0, 0.2),
         ("Hits & FX", _) => (0.1, 0.4),
+        ("Rock Kit", "Rock Snare" | "Rock Tom") => (0.0, 0.3),
+        ("Rock Kit", "Rock Ride" | "Rock Crash") => (0.0, 0.2),
         ("Techno & Rave", _) => (0.0, 0.15),
         _ => (0.0, 0.0),
     };
@@ -2482,7 +2667,10 @@ mod tests {
         let mut bad: Vec<String> = Vec::new();
         for p in &lib {
             let inst = &p.instrument;
-            if !matches!(inst.kind, InstrumentKind::Analog(_) | InstrumentKind::Fm(_)) {
+            if !matches!(
+                inst.kind,
+                InstrumentKind::Analog(_) | InstrumentKind::Fm(_) | InstrumentKind::Drum(_)
+            ) {
                 continue;
             }
             let mut v = Voice::default();

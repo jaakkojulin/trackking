@@ -1,0 +1,76 @@
+# Changelog
+
+All notable changes to Trackking are recorded here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
+[Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+Add entries under **Unreleased** as changes land; `scripts/release.sh` turns that section into
+the new version's, and the GitHub release takes its notes from it.
+
+## [Unreleased]
+
+### Added
+
+- Classic-synth preset banks in the style of the Juno-6, Alpha Juno, CS-80, Mono/Poly, OB-X,
+  Prophet-5, Minimoog, Polysix, JX-8P, ARP Odyssey, Solina, PPG Wave and DX7.
+- Six-operator FM with all 32 DX7 algorithms, next to the eight four-operator ones.
+- A wavetable oscillator for analog instruments: six banks of 64 waves, scanned by a position
+  that the filter envelope and LFO can move.
+- A Drum instrument type that builds acoustic-style drums from decaying partials, filtered
+  noise, a metallic oscillator bank and a stick click, with a choke on note-off; and a Rock
+  Kit made with it.
+- Juno-style stereo chorus and a delayed LFO (vibrato that fades in) for analog instruments.
+- Example songs: Fault Lines (odd-meter prog rock), Harbour Lights (late-80s synth-pop),
+  Launch Window (stadium-rock anthem) and Night Carriage (hypnotic sequencer piece).
+- Csound export of the new chorus, LFO delay, wavetables, six-operator FM and drums.
+- This changelog.
+
+### Changed
+
+- Song format version 2. Trackking 0.2.1 and earlier cannot open songs saved by this
+  version (this version opens theirs). A song from a newer version than the one running now
+  says so instead of failing with a parse error.
+- Cinematic 1986 and Biscayne Nights play the DX7 presets.
+- The instrument list tags FM instruments FM6 (was FM4).
+
+## [0.2.1] - 2026-12-27
+
+### Added
+
+- Csound export: a self-contained `.csd` from the export dialog or `--render song.csd`.
+- `--convert` turns a `.tkk` song into plain RON text and back.
+
+### Changed
+
+- The layout fits terminals down to 80×24, dropping the audio, MIDI and VU panels when space
+  is tight. The help screen scrolls.
+- CI runs only when started by hand.
+
+## [0.2.0] - 2026-12-27
+
+### Added
+
+- Release binaries for macOS (Apple silicon) and Linux (x86_64 and ARM) on GitHub Releases,
+  and a Homebrew tap.
+- Dual MIT / Apache-2.0 licence.
+- Jupiter-style presets and the Polar Orbit example song.
+- Elapsed play time in the header.
+- Colour themes: six built in, user theme files, and a picker in Setup.
+- Mouse support across the UI.
+- A release script, and a short README with topic docs in `docs/`.
+
+### Changed
+
+- Builds report a version from `git describe`.
+
+## [0.1.0] - 2026-12-27
+
+### Added
+
+- First release: an Impulse Tracker style terminal tracker with sample, analog, FM and MIDI
+  out instruments, an effects send bus, its own `.tkk` song format, and WAV and FLAC export.
+
+[Unreleased]: https://github.com/jaakkojulin/trackking/compare/v0.2.1...HEAD
+[0.2.1]: https://github.com/jaakkojulin/trackking/compare/v0.2.0...v0.2.1
+[0.2.0]: https://github.com/jaakkojulin/trackking/compare/v0.1.0...v0.2.0
+[0.1.0]: https://github.com/jaakkojulin/trackking/releases/tag/v0.1.0

@@ -37,13 +37,17 @@ pub(super) fn put_fx(p: &mut Pattern, row: usize, ch: usize, effect: u8, param: 
 
 /// Does this instrument keep sounding while a note is held?
 fn sustains(inst: &crate::instrument::Instrument) -> bool {
-    use crate::instrument::{InstrumentKind, fm_carriers};
+    use crate::instrument::{InstrumentKind, fm_route};
     match &inst.kind {
         InstrumentKind::Analog(a) => a.amp_env.sustain > 0.01,
-        InstrumentKind::Fm(f) => fm_carriers(f.algorithm)
-            .iter()
-            .any(|&k| f.ops[k].env.sustain > 0.01),
+        InstrumentKind::Fm(f) => {
+            let r = fm_route(f.algorithm);
+            r.order
+                .iter()
+                .any(|&k| r.is_carrier(k) && f.ops[k].env.sustain > 0.01)
+        }
         InstrumentKind::Sample(_) | InstrumentKind::MidiOut(_) => true,
+        InstrumentKind::Drum(_) => false,
         InstrumentKind::Empty => false,
     }
 }
@@ -116,6 +120,10 @@ pub fn examples() -> Vec<(&'static str, super::Song)> {
         ("magneticshore", super::magneticshore::demo_song()),
         ("gridcity", super::gridcity::demo_song()),
         ("polarorbit", super::polarorbit::demo_song()),
+        ("faultlines", super::faultlines::demo_song()),
+        ("harbourlights", super::harbourlights::demo_song()),
+        ("launchwindow", super::launchwindow::demo_song()),
+        ("nightcarriage", super::nightcarriage::demo_song()),
     ]
 }
 

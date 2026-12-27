@@ -362,7 +362,7 @@ fn pattern(bars: &[Bar; 4], l: Layers) -> Pattern {
 }
 
 pub fn demo_song() -> Song {
-    use crate::instrument::{factory as fac, presets};
+    use crate::instrument::{classic, factory as fac, presets};
     let mut s = Song::new();
     s.name = "Biscayne Nights".into();
     s.tempo = 112;
@@ -372,11 +372,11 @@ pub fn demo_song() -> Song {
     s.instruments = {
         let mut v = vec![
             fac::night_lead(),
-            fac::lately_bass(),
+            classic::dx_bass(),
             fac::juno_pad(),
-            presets::fm_epiano(),
+            classic::dx_tine_piano(),
             fac::jump_brass(),
-            presets::fm_bell(),
+            classic::dx_harp(),
             presets::kick(),
             presets::gated_snare(),
             presets::hihat(),

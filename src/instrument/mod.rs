@@ -1,11 +1,14 @@
 //! Instrument definitions: sample, analog subtractive synth, 4-op FM synth, MIDI out.
 
+pub mod classic;
+pub mod drum;
 pub mod envelope;
 pub mod factory;
 pub mod library;
 pub mod params;
 pub mod presets;
 pub mod sample;
+pub mod wavetable;
 
 use serde::{Deserialize, Serialize};
 
@@ -78,6 +81,7 @@ pub enum InstrumentKind {
     Sample(SampleInst),
     Analog(Analog),
     Fm(Fm),
+    Drum(drum::Drum),
     MidiOut(MidiOut),
 }
 
@@ -87,12 +91,14 @@ impl InstrumentKind {
             InstrumentKind::Empty => "---",
             InstrumentKind::Sample(_) => "SMP",
             InstrumentKind::Analog(_) => "ANA",
-            InstrumentKind::Fm(_) => "FM4",
+            InstrumentKind::Fm(_) => "FM6",
+            InstrumentKind::Drum(_) => "DRM",
             InstrumentKind::MidiOut(_) => "MID",
         }
     }
 
-    pub const TYPE_NAMES: [&'static str; 5] = ["Empty", "Sample", "Analog", "FM", "MIDI Out"];
+    pub const TYPE_NAMES: [&'static str; 6] =
+        ["Empty", "Sample", "Analog", "FM", "Drum", "MIDI Out"];
 
     pub fn type_index(&self) -> usize {
         match self {
@@ -100,7 +106,8 @@ impl InstrumentKind {
             InstrumentKind::Sample(_) => 1,
             InstrumentKind::Analog(_) => 2,
             InstrumentKind::Fm(_) => 3,
-            InstrumentKind::MidiOut(_) => 4,
+            InstrumentKind::Drum(_) => 4,
+            InstrumentKind::MidiOut(_) => 5,
         }
     }
 
@@ -109,7 +116,8 @@ impl InstrumentKind {
             1 => InstrumentKind::Sample(SampleInst::default()),
             2 => InstrumentKind::Analog(Analog::default()),
             3 => InstrumentKind::Fm(Fm::default()),
-            4 => InstrumentKind::MidiOut(MidiOut::default()),
+            4 => InstrumentKind::Drum(drum::Drum::default()),
+            5 => InstrumentKind::MidiOut(MidiOut::default()),
             _ => InstrumentKind::Empty,
         }
     }
@@ -122,17 +130,21 @@ pub enum Wave {
     Triangle,
     Sine,
     Noise,
+    /// Scans a wavetable bank (`Analog::wavetable`) at `Analog::wt_pos`.
+    Table,
 }
 
 impl Wave {
-    pub const ALL: [Wave; 5] = [
+    pub const ALL: [Wave; 6] = [
         Wave::Saw,
         Wave::Square,
         Wave::Triangle,
         Wave::Sine,
         Wave::Noise,
+        Wave::Table,
     ];
-    pub const NAMES: [&'static str; 5] = ["Saw", "Square", "Triangle", "Sine", "Noise"];
+    pub const NAMES: [&'static str; 6] =
+        ["Saw", "Square", "Triangle", "Sine", "Noise", "Wavetable"];
     pub fn index(self) -> usize {
         Wave::ALL.iter().position(|w| *w == self).unwrap_or(0)
     }
@@ -231,6 +243,19 @@ pub struct Analog {
     pub cross_mod: f32,
     /// Non-resonant high-pass after the main filter, in Hz (20 = off). Thins pads and strings.
     pub hpf: f32,
+    /// Juno-style stereo chorus: mix (0 = off, 1 = dry and wet equal) and sweep rate in Hz
+    /// (0.5 is like chorus I, 0.83 like chorus II).
+    pub chorus: f32,
+    pub chorus_rate: f32,
+    /// Seconds for the LFO to fade in after the note starts (0 = at once): delayed vibrato.
+    pub lfo_delay: f32,
+    /// Wavetable bank for oscillators set to `Wave::Table` (see `wavetable::NAMES`).
+    pub wavetable: u8,
+    /// Position through the bank, 0..1; the filter envelope (`wt_env`, -1..1) and the LFO
+    /// (`wt_lfo`) move it.
+    pub wt_pos: f32,
+    pub wt_env: f32,
+    pub wt_lfo: f32,
 }
 
 pub const MAX_UNISON: usize = 7;
@@ -271,6 +296,13 @@ impl Default for Analog {
             vowel: 0.0,
             cross_mod: 0.0,
             hpf: 20.0,
+            chorus: 0.0,
+            chorus_rate: 0.5,
+            lfo_delay: 0.0,
+            wavetable: 0,
+            wt_pos: 0.0,
+            wt_env: 0.0,
+            wt_lfo: 0.0,
         }
     }
 }
@@ -300,17 +332,56 @@ impl Default for FmOp {
     }
 }
 
-/// Four-operator FM synth with 8 classic algorithms.
+pub const FM_OPS: usize = 6;
+
+/// Six-operator FM synth. Algorithms 1–8 are four-operator ones (ops 1–4, modulation flowing
+/// from op 1 down to op 4; feedback on op 1). Algorithms 9–40 are the 32 DX7 algorithms with
+/// the DX7's own numbering: op 1 is a carrier, modulation flows down from op 6.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Fm {
-    /// 0..=7
+    /// 0..FM_ALGORITHMS.len()
     pub algorithm: u8,
-    /// op1 self-feedback 0..1
+    /// feedback 0..1, on the operator the algorithm names
     pub feedback: f32,
-    pub ops: [FmOp; 4],
+    /// Songs saved before there were six operators have four; the rest start as defaults.
+    #[serde(deserialize_with = "ops_from_list")]
+    pub ops: [FmOp; FM_OPS],
 }
 
-pub const FM_ALGORITHMS: [&str; 8] = [
+fn ops_from_list<'de, D: serde::Deserializer<'de>>(d: D) -> Result<[FmOp; FM_OPS], D::Error> {
+    struct Ops;
+    impl<'de> serde::de::Visitor<'de> for Ops {
+        type Value = [FmOp; FM_OPS];
+        fn expecting(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+            write!(f, "1 to {FM_OPS} FM operators")
+        }
+        fn visit_seq<A: serde::de::SeqAccess<'de>>(
+            self,
+            mut seq: A,
+        ) -> Result<Self::Value, A::Error> {
+            let mut ops: [FmOp; FM_OPS] = Default::default();
+            let mut count = 0;
+            while count < FM_OPS {
+                match seq.next_element()? {
+                    Some(op) => ops[count] = op,
+                    None => break,
+                }
+                count += 1;
+            }
+            if count == 0 {
+                return Err(serde::de::Error::invalid_length(0, &self));
+            }
+            Ok(ops)
+        }
+    }
+    // written as a tuple; songs from before six operators hold four
+    d.deserialize_tuple(FM_OPS, Ops)
+}
+
+/// The first DX7 algorithm's index: DX7 algorithm `n` (1..=32) is `FM_DX7 + n - 1`.
+pub const FM_DX7: u8 = 8;
+
+pub const FM_ALGORITHMS: [&str; 40] = [
     "1>2>3>4",
     "(1+2)>3>4",
     "(1+(2>3))>4",
@@ -319,21 +390,163 @@ pub const FM_ALGORITHMS: [&str; 8] = [
     "1>(2,3,4)",
     "(1>2)+3+4",
     "1+2+3+4",
+    "DX7 1: 2>1 6>5>4>3 fb6",
+    "DX7 2: 2>1 6>5>4>3 fb2",
+    "DX7 3: 3>2>1 6>5>4 fb6",
+    "DX7 4: 3>2>1 6>5>4 fb4>6",
+    "DX7 5: 2>1 4>3 6>5 fb6",
+    "DX7 6: 2>1 4>3 6>5 fb5>6",
+    "DX7 7: 2>1 (4+6>5)>3 fb6",
+    "DX7 8: 2>1 (4+6>5)>3 fb4",
+    "DX7 9: 2>1 (4+6>5)>3 fb2",
+    "DX7 10: 3>2>1 (5+6)>4 fb3",
+    "DX7 11: 3>2>1 (5+6)>4 fb6",
+    "DX7 12: 2>1 (4+5+6)>3 fb2",
+    "DX7 13: 2>1 (4+5+6)>3 fb6",
+    "DX7 14: 2>1 (5+6)>4>3 fb6",
+    "DX7 15: 2>1 (5+6)>4>3 fb2",
+    "DX7 16: (2+4>3+6>5)>1 fb6",
+    "DX7 17: (2+4>3+6>5)>1 fb2",
+    "DX7 18: (2+3+6>5>4)>1 fb3",
+    "DX7 19: 3>2>1 6>(4,5) fb6",
+    "DX7 20: 3>(1,2) (5+6)>4 fb3",
+    "DX7 21: 3>(1,2) 6>(4,5) fb3",
+    "DX7 22: 2>1 6>(3,4,5) fb6",
+    "DX7 23: 1 3>2 6>(4,5) fb6",
+    "DX7 24: 1 2 6>(3,4,5) fb6",
+    "DX7 25: 1 2 3 6>(4,5) fb6",
+    "DX7 26: 1 3>2 (5+6)>4 fb6",
+    "DX7 27: 1 3>2 (5+6)>4 fb3",
+    "DX7 28: 2>1 5>4>3 6 fb5",
+    "DX7 29: 1 2 4>3 6>5 fb6",
+    "DX7 30: 1 2 5>4>3 6 fb5",
+    "DX7 31: 1 2 3 4 6>5 fb6",
+    "DX7 32: 1 2 3 4 5 6 fb6",
 ];
 
-/// Which operators (0-based) are carriers for each algorithm.
-pub fn fm_carriers(alg: u8) -> &'static [usize] {
-    match alg {
-        0..=3 => &[3],
-        4 => &[1, 3],
-        5 | 6 => &[1, 2, 3],
-        _ => &[0, 1, 2, 3],
+/// How an algorithm connects the operators (0-based indices).
+#[derive(Clone, Copy, Debug)]
+pub struct FmRoute {
+    /// bit j of `mods[k]`: operator j modulates operator k
+    pub mods: [u8; FM_OPS],
+    /// bit k: operator k is heard
+    pub carriers: u8,
+    /// feedback takes the output of `fb_from` into `fb_to` (the same operator for plain
+    /// self-feedback; DX7 algorithms 4 and 6 loop back through two or three operators)
+    pub fb_from: usize,
+    pub fb_to: usize,
+    /// evaluation order: every modulator before what it modulates
+    pub order: &'static [usize],
+}
+
+impl FmRoute {
+    pub fn is_carrier(&self, k: usize) -> bool {
+        self.carriers >> k & 1 == 1
     }
+    pub fn carrier_count(&self) -> usize {
+        self.carriers.count_ones() as usize
+    }
+    pub fn modulators(&self, k: usize) -> impl Iterator<Item = usize> + '_ {
+        (0..FM_OPS).filter(move |&j| self.mods[k] >> j & 1 == 1)
+    }
+}
+
+/// (edges as (from, to), carriers, (feedback from, to)), all 1-based operator numbers.
+type RouteDef = (&'static [(u8, u8)], &'static [u8], (u8, u8));
+
+const FOUR_OP: [RouteDef; 8] = [
+    (&[(1, 2), (2, 3), (3, 4)], &[4], (1, 1)),
+    (&[(1, 3), (2, 3), (3, 4)], &[4], (1, 1)),
+    (&[(2, 3), (1, 4), (3, 4)], &[4], (1, 1)),
+    (&[(1, 2), (2, 4), (3, 4)], &[4], (1, 1)),
+    (&[(1, 2), (3, 4)], &[2, 4], (1, 1)),
+    (&[(1, 2), (1, 3), (1, 4)], &[2, 3, 4], (1, 1)),
+    (&[(1, 2)], &[2, 3, 4], (1, 1)),
+    (&[], &[1, 2, 3, 4], (1, 1)),
+];
+
+const DX7: [RouteDef; 32] = [
+    (&[(6, 5), (5, 4), (4, 3), (2, 1)], &[1, 3], (6, 6)),
+    (&[(6, 5), (5, 4), (4, 3), (2, 1)], &[1, 3], (2, 2)),
+    (&[(6, 5), (5, 4), (3, 2), (2, 1)], &[1, 4], (6, 6)),
+    (&[(6, 5), (5, 4), (3, 2), (2, 1)], &[1, 4], (4, 6)),
+    (&[(6, 5), (4, 3), (2, 1)], &[1, 3, 5], (6, 6)),
+    (&[(6, 5), (4, 3), (2, 1)], &[1, 3, 5], (5, 6)),
+    (&[(6, 5), (5, 3), (4, 3), (2, 1)], &[1, 3], (6, 6)),
+    (&[(6, 5), (5, 3), (4, 3), (2, 1)], &[1, 3], (4, 4)),
+    (&[(6, 5), (5, 3), (4, 3), (2, 1)], &[1, 3], (2, 2)),
+    (&[(3, 2), (2, 1), (5, 4), (6, 4)], &[1, 4], (3, 3)),
+    (&[(3, 2), (2, 1), (5, 4), (6, 4)], &[1, 4], (6, 6)),
+    (&[(2, 1), (4, 3), (5, 3), (6, 3)], &[1, 3], (2, 2)),
+    (&[(2, 1), (4, 3), (5, 3), (6, 3)], &[1, 3], (6, 6)),
+    (&[(6, 4), (5, 4), (4, 3), (2, 1)], &[1, 3], (6, 6)),
+    (&[(6, 4), (5, 4), (4, 3), (2, 1)], &[1, 3], (2, 2)),
+    (&[(2, 1), (4, 3), (3, 1), (6, 5), (5, 1)], &[1], (6, 6)),
+    (&[(2, 1), (4, 3), (3, 1), (6, 5), (5, 1)], &[1], (2, 2)),
+    (&[(2, 1), (3, 1), (6, 5), (5, 4), (4, 1)], &[1], (3, 3)),
+    (&[(3, 2), (2, 1), (6, 4), (6, 5)], &[1, 4, 5], (6, 6)),
+    (&[(3, 1), (3, 2), (5, 4), (6, 4)], &[1, 2, 4], (3, 3)),
+    (&[(3, 1), (3, 2), (6, 4), (6, 5)], &[1, 2, 4, 5], (3, 3)),
+    (&[(2, 1), (6, 3), (6, 4), (6, 5)], &[1, 3, 4, 5], (6, 6)),
+    (&[(3, 2), (6, 4), (6, 5)], &[1, 2, 4, 5], (6, 6)),
+    (&[(6, 3), (6, 4), (6, 5)], &[1, 2, 3, 4, 5], (6, 6)),
+    (&[(6, 4), (6, 5)], &[1, 2, 3, 4, 5], (6, 6)),
+    (&[(3, 2), (5, 4), (6, 4)], &[1, 2, 4], (6, 6)),
+    (&[(3, 2), (5, 4), (6, 4)], &[1, 2, 4], (3, 3)),
+    (&[(2, 1), (5, 4), (4, 3)], &[1, 3, 6], (5, 5)),
+    (&[(4, 3), (6, 5)], &[1, 2, 3, 5], (6, 6)),
+    (&[(5, 4), (4, 3)], &[1, 2, 3, 6], (5, 5)),
+    (&[(6, 5)], &[1, 2, 3, 4, 5], (6, 6)),
+    (&[], &[1, 2, 3, 4, 5, 6], (6, 6)),
+];
+
+const fn route(def: RouteDef, order: &'static [usize]) -> FmRoute {
+    let (edges, carriers, (fb_from, fb_to)) = def;
+    let mut mods = [0u8; FM_OPS];
+    let mut i = 0;
+    while i < edges.len() {
+        let (from, to) = edges[i];
+        mods[to as usize - 1] |= 1 << (from - 1);
+        i += 1;
+    }
+    let mut c = 0u8;
+    let mut i = 0;
+    while i < carriers.len() {
+        c |= 1 << (carriers[i] - 1);
+        i += 1;
+    }
+    FmRoute {
+        mods,
+        carriers: c,
+        fb_from: fb_from as usize - 1,
+        fb_to: fb_to as usize - 1,
+        order,
+    }
+}
+
+const ROUTES: [FmRoute; 40] = {
+    let mut r = [route(FOUR_OP[0], &[0, 1, 2, 3]); 40];
+    let mut i = 0;
+    while i < 8 {
+        r[i] = route(FOUR_OP[i], &[0, 1, 2, 3]);
+        i += 1;
+    }
+    let mut i = 0;
+    while i < 32 {
+        r[8 + i] = route(DX7[i], &[5, 4, 3, 2, 1, 0]);
+        i += 1;
+    }
+    r
+};
+
+/// The routing of an algorithm (out-of-range values clamp to the last one).
+pub fn fm_route(alg: u8) -> &'static FmRoute {
+    &ROUTES[(alg as usize).min(ROUTES.len() - 1)]
 }
 
 impl Default for Fm {
     fn default() -> Self {
-        let mut ops: [FmOp; 4] = Default::default();
+        let mut ops: [FmOp; FM_OPS] = Default::default();
         ops[3].level = 0.9;
         ops[2].level = 0.4;
         ops[2].ratio = 2.0;
@@ -364,4 +577,34 @@ impl Default for MidiOut {
 
 pub fn midi_to_hz(note: f32) -> f32 {
     440.0 * ((note - 69.0) / 12.0).exp2()
+}
+
+#[cfg(test)]
+mod format_tests {
+    use super::*;
+
+    /// Version 1 songs stored four FM operators; they load, with the rest at defaults.
+    #[test]
+    fn four_operator_fm_loads() {
+        #[derive(Serialize)]
+        struct Fm4 {
+            algorithm: u8,
+            feedback: f32,
+            ops: [FmOp; 4],
+        }
+        let mut ops: [FmOp; 4] = Default::default();
+        ops[2].ratio = 3.5;
+        let text = ron::to_string(&Fm4 {
+            algorithm: 5,
+            feedback: 0.25,
+            ops,
+        })
+        .unwrap();
+        let f: Fm = ron::from_str(&text).unwrap();
+        assert_eq!((f.algorithm, f.feedback, f.ops[2].ratio), (5, 0.25, 3.5));
+        assert_eq!(f.ops[5].ratio, FmOp::default().ratio);
+        // and six round-trip
+        let back: Fm = ron::from_str(&ron::to_string(&f).unwrap()).unwrap();
+        assert_eq!(back.ops[2].ratio, 3.5);
+    }
 }

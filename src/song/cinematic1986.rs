@@ -8,7 +8,7 @@
 
 use super::demo::{n, put, put_fx, release_idle_channels};
 use super::*;
-use crate::instrument::{factory as fac, presets};
+use crate::instrument::{classic, factory as fac, presets};
 
 const C: u8 = 0;
 const D: u8 = 2;
@@ -348,10 +348,10 @@ pub fn demo_song() -> Song {
     s.mix_volume = 0.75;
     s.set_channels(CHANNELS);
     s.instruments = vec![
-        presets::dx_piano(),
+        classic::dx_grand(),
         presets::cinema_strings(),
         presets::sub_bass(),
-        presets::tubular_bell(),
+        classic::dx_tubular_bells(),
         presets::big_tom(),
         presets::gated_snare(),
         presets::kick(),
