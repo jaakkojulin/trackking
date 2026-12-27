@@ -1,4 +1,6 @@
 //! `.tkk` song files: RON text, zstd-compressed. Sample data is embedded as base64.
+//! Plain `.ron` files (the same text, uncompressed) load and save too; `convert` turns one into
+//! the other for inspection and hand editing.
 
 use std::path::Path;
 
@@ -28,22 +30,57 @@ pub fn save(song: &Song, path: &Path) -> Result<()> {
         ron::ser::PrettyConfig::default().compact_arrays(true),
     )
     .context("serialising song")?;
-    let data = zstd::encode_all(text.as_bytes(), 9).context("compressing")?;
+    write_text(&text, path)
+}
+
+fn is_ron(path: &Path) -> bool {
+    path.extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("ron"))
+}
+
+/// Writes song text: plain for `.ron` paths, zstd-compressed otherwise. Atomic (temp + rename).
+fn write_text(text: &str, path: &Path) -> Result<()> {
+    let data = if is_ron(path) {
+        text.as_bytes().to_vec()
+    } else {
+        zstd::encode_all(text.as_bytes(), 9).context("compressing")?
+    };
     let tmp = path.with_extension("tkk.tmp");
     std::fs::write(&tmp, data).with_context(|| format!("writing {}", tmp.display()))?;
     std::fs::rename(&tmp, path).with_context(|| format!("writing {}", path.display()))?;
     Ok(())
 }
 
-pub fn load(path: &Path) -> Result<Song> {
+/// The RON text of a song file, decompressed if it is compressed.
+pub fn read_text(path: &Path) -> Result<String> {
     let raw = std::fs::read(path).with_context(|| format!("reading {}", path.display()))?;
-    // Accept both compressed and plain RON files.
-    let text = if raw.starts_with(&[0x28, 0xB5, 0x2F, 0xFD]) {
-        String::from_utf8(zstd::decode_all(&raw[..]).context("decompressing")?)?
+    let raw = if raw.starts_with(&[0x28, 0xB5, 0x2F, 0xFD]) {
+        zstd::decode_all(&raw[..]).context("decompressing")?
     } else {
-        String::from_utf8(raw)?
+        raw
     };
-    let file: FileHeader<Song> = ron::from_str(&text).context("parsing song")?;
+    String::from_utf8(raw).context("song file is not UTF-8 text")
+}
+
+pub fn load(path: &Path) -> Result<Song> {
+    parse(&read_text(path)?)
+}
+
+/// Converts between `.tkk` and plain RON. The text is kept as it is (comments and formatting
+/// survive), but it must parse as a song, so a broken hand edit is never packed. `out` is
+/// written plain when it ends in `.ron`, compressed otherwise; `-` prints the RON text.
+pub fn convert(input: &Path, out: &Path) -> Result<()> {
+    let text = read_text(input)?;
+    parse(&text).with_context(|| format!("{} is not a valid song", input.display()))?;
+    if out.as_os_str() == "-" {
+        print!("{text}");
+        return Ok(());
+    }
+    write_text(&text, out)
+}
+
+fn parse(text: &str) -> Result<Song> {
+    let file: FileHeader<Song> = ron::from_str(text).context("parsing song")?;
     if file.format != FORMAT {
         bail!("not a trackking song");
     }
@@ -82,6 +119,33 @@ mod tests {
         save(&song, &path).unwrap();
         let back = load(&path).unwrap();
         assert_eq!(back.name, song.name);
+
+        // .tkk -> .ron (plain text) -> .tkk, and a broken edit is refused
+        let ron_path = dir.join("rt.ron");
+        convert(&path, &ron_path).unwrap();
+        let text = std::fs::read_to_string(&ron_path).unwrap();
+        assert!(text.starts_with("(") && text.contains("Biscayne Nights"));
+        let edited = text.replace("Biscayne Nights", "Edited By Hand");
+        std::fs::write(&ron_path, &edited).unwrap();
+        let packed = dir.join("rt2.tkk");
+        convert(&ron_path, &packed).unwrap();
+        assert!(
+            std::fs::read(&packed)
+                .unwrap()
+                .starts_with(&[0x28, 0xB5, 0x2F, 0xFD])
+        );
+        assert_eq!(load(&packed).unwrap().name, "Edited By Hand");
+        assert_eq!(read_text(&packed).unwrap(), edited, "text kept as written");
+        std::fs::write(&ron_path, &edited[..edited.len() / 2]).unwrap();
+        assert!(convert(&ron_path, &dir.join("bad.tkk")).is_err());
+        assert!(!dir.join("bad.tkk").exists());
+        // saving to a .ron path writes plain text
+        save(&song, &ron_path).unwrap();
+        assert!(
+            std::fs::read_to_string(&ron_path)
+                .unwrap()
+                .contains("format:")
+        );
         assert_eq!(back.orders, song.orders);
         assert_eq!(back.patterns.len(), song.patterns.len());
         assert_eq!(back.patterns[0].data, song.patterns[0].data);

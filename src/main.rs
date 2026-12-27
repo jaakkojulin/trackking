@@ -47,6 +47,10 @@ struct Cli {
     /// List the available colour themes and exit
     #[arg(long)]
     list_themes: bool,
+    /// Convert the song between .tkk and plain RON text (.ron) for inspection or editing, and
+    /// exit. The output's extension picks the direction; `-` prints the RON text.
+    #[arg(long, value_name = "OUT")]
+    convert: Option<PathBuf>,
 }
 
 fn main() -> Result<()> {
@@ -65,6 +69,18 @@ fn main() -> Result<()> {
             eprintln!("warning: {p}");
         }
         println!("\nOwn themes go in {} as *.theme files.", dir.display());
+        return Ok(());
+    }
+
+    if let Some(out) = &cli.convert {
+        let input = cli
+            .file
+            .as_ref()
+            .context("--convert needs a song file to read")?;
+        song::io::convert(input, out)?;
+        if out.as_os_str() != "-" {
+            eprintln!("wrote {}", out.display());
+        }
         return Ok(());
     }
 

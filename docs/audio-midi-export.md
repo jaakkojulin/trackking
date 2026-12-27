@@ -52,5 +52,17 @@ Render it with `csound song.csd`; it writes `song.wav` at the chosen sample rate
 ## Song files
 
 `.tkk` files are zstd-compressed [RON](https://github.com/ron-rs/ron) text. Samples are embedded,
-so a song file stands alone. Songs saved by older versions keep loading: new instrument settings
+so a song file stands alone.
+
+To read or edit one by hand, convert it to plain RON and back:
+
+```sh
+trackking song.tkk --convert song.ron    # plain text
+trackking song.tkk --convert - | less    # or just look at it
+trackking song.ron --convert song.tkk    # pack it again
+```
+
+The text is kept as written, comments included, but it must parse as a song, so a broken edit is
+refused rather than packed. Trackking also opens `.ron` songs directly, and saves them back as
+plain text. Songs saved by older versions keep loading: new instrument settings
 take their defaults.
