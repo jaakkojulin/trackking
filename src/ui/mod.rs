@@ -327,6 +327,21 @@ fn draw_header(f: &mut Frame, app: &App, area: Rect) {
             mx,
         );
     }
+    // elapsed play time; stays (dimmed) after stopping
+    if playing || m.elapsed > 0.0 {
+        put(
+            buf,
+            col2 + 26,
+            y + 3,
+            &format_time(m.elapsed),
+            if playing {
+                val
+            } else {
+                Style::default().fg(t.dim).bg(t.panel)
+            },
+            mx,
+        );
+    }
 
     // scope + master VU
     let scope_area = Rect::new(
@@ -499,6 +514,16 @@ fn draw_footer(buf: &mut Buffer, app: &App, area: Rect) {
                 .add_modifier(Modifier::BOLD),
             area.right(),
         );
+    }
+}
+
+/// `mm:ss`, or `h:mm:ss` past an hour.
+pub fn format_time(secs: f64) -> String {
+    let s = secs.max(0.0) as u64;
+    if s >= 3600 {
+        format!("{}:{:02}:{:02}", s / 3600, s / 60 % 60, s % 60)
+    } else {
+        format!("{:02}:{:02}", s / 60, s % 60)
     }
 }
 
@@ -1243,5 +1268,18 @@ mod tests {
         again.init_theme(None);
         assert_eq!(again.theme.name, "Amber CRT custom");
         std::fs::remove_dir_all(&cfg).ok();
+    }
+
+    #[test]
+    fn header_shows_elapsed_time() {
+        let mut app = app::build(crate::song::Song::new(), None);
+        let mut term = Terminal::new(TestBackend::new(100, 30)).unwrap();
+        app.mon.mode = crate::engine::PlayMode::Song;
+        app.mon.elapsed = 83.4;
+        term.draw(|f| super::draw(f, &mut app)).unwrap();
+        let text = dump(&term);
+        let line = text.lines().find(|l| l.contains("PLAY SONG")).unwrap();
+        println!("{line}");
+        assert!(line.contains("01:23"), "{line}");
     }
 }

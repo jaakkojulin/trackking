@@ -66,6 +66,8 @@ pub struct Monitor {
     pub scope: [f32; SCOPE_LEN],
     pub voices: usize,
     pub load: f32,
+    /// seconds since playback started (kept after stopping)
+    pub elapsed: f64,
 }
 
 impl Default for Monitor {
@@ -83,6 +85,7 @@ impl Default for Monitor {
             scope: [0.0; SCOPE_LEN],
             voices: 0,
             load: 0.0,
+            elapsed: 0.0,
         }
     }
 }
@@ -168,6 +171,8 @@ pub struct Engine {
     /// Export mode: stop instead of looping, and flag `ended`.
     pub stop_at_end: bool,
     pub ended: bool,
+    /// frames rendered since playback started (for the elapsed-time display)
+    play_frames: u64,
     visited: Vec<u64>,
     inbox: Vec<Consumer<Command>>,
     song_return: Option<Producer<Arc<Song>>>,
@@ -212,6 +217,7 @@ impl Engine {
             midi_programs: [-1; 16],
             stop_at_end: false,
             ended: false,
+            play_frames: 0,
             visited: vec![0; 256 * 256 / 64 * 4],
             inbox: Vec::new(),
             song_return: None,
@@ -316,6 +322,7 @@ impl Engine {
         self.seq.pattern_delay = 0;
         self.seq.row = row;
         self.ended = false;
+        self.play_frames = 0;
         self.visited.iter_mut().for_each(|v| *v = 0);
         if mode == PlayMode::Song {
             self.seq.order = order;
@@ -482,6 +489,7 @@ impl Engine {
             }
             if self.seq.mode != PlayMode::Stopped {
                 self.seq.tick_left -= n as f64;
+                self.play_frames += n as u64;
             }
             f += n;
         }
@@ -582,6 +590,7 @@ impl Engine {
             m.scope[i] = self.scope[(self.scope_pos + i) % SCOPE_LEN];
         }
         m.voices = self.active_voices();
+        m.elapsed = self.play_frames as f64 / self.sr as f64;
     }
 }
 
@@ -638,6 +647,23 @@ mod tests {
         // 112 BPM speed 6 => ~7.5 rows per second
         assert!((7..=9).contains(&m.row), "row {}", m.row);
         assert!(m.voices > 0 && m.peak_l > 0.01);
+        // 190 × 256 frames at 48 kHz
+        assert!(
+            (m.elapsed - 190.0 * 256.0 / 48000.0).abs() < 1e-6,
+            "{}",
+            m.elapsed
+        );
+        e.play(PlayMode::Song, 0, 0);
+        e.fill_monitor(&mut m);
+        assert_eq!(m.elapsed, 0.0, "restarting resets the clock");
+    }
+
+    #[test]
+    fn elapsed_time_format() {
+        use crate::ui::format_time;
+        assert_eq!(format_time(0.0), "00:00");
+        assert_eq!(format_time(83.9), "01:23");
+        assert_eq!(format_time(3725.0), "1:02:05");
     }
 
     #[test]
