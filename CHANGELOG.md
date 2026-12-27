@@ -9,6 +9,19 @@ the new version's, and the GitHub release takes its notes from it.
 
 ## [Unreleased]
 
+### Added
+
+- SID Style presets after the Commodore 64's sound chip: pulse-width leads, sync and saw
+  leads, filter basses, a chord voice for Jxy arpeggios, ring-mod bells, and drums.
+- Ring modulation for analog instruments ("Ring mod"): osc 1 flips sign with osc 2's square,
+  as on the SID.
+- "Noise decay" for analog instruments: the noise dies away after the note starts, for
+  drums that open with a burst of noise.
+- Example song Zero Page: a C64 game tune on three voices, bass and drums sharing one.
+
+Songs that use the new ring mod or noise decay open in 0.2.2, which plays them without
+those two settings.
+
 ## [0.2.2] - 2026-12-28
 
 ### Added

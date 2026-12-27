@@ -1,7 +1,7 @@
 //! Presets in the style of classic polysynths: the Juno-6 and Alpha Juno (one DCO, 24 dB
 //! filter, the chorus that makes them), the CS-80 (two detuned layers, slow brassy filters,
 //! delayed vibrato), the Mono/Poly (four VCOs stacked, sync and cross-mod), the OB-X (fat
-//! 12 dB brass), and the DX7 (six operators on its own algorithms).
+//! 12 dB brass), the DX7 (six operators on its own algorithms) and the C64's SID chip.
 
 use super::factory::{ana, base, dx, op};
 use super::*;
@@ -1457,6 +1457,208 @@ pub fn jx_fanfare() -> Instrument {
             chorus: 1.0,
             chorus_rate: CHORUS_I,
             ..base(Wave::Saw, Wave::Saw)
+        },
+    )
+}
+
+// ------------------------------------------------------------------------------------- SID
+
+/// A SID voice: one oscillator at a time, monophonic, so a new note cuts the last.
+fn sid(name: &str, volume: f32, a: Analog) -> Instrument {
+    Instrument {
+        nna: Nna::Cut,
+        ..ana(name, volume, a)
+    }
+}
+
+/// The C64 lead: a bare pulse wave whose width sweeps slowly. Add vibrato with Hxy, as the
+/// players did, rather than from the LFO.
+pub fn sid_pwm_lead() -> Instrument {
+    sid(
+        "SID PWM Lead",
+        0.3,
+        Analog {
+            osc_mix: 0.0,
+            pulse_width: 0.4,
+            lfo_rate: 0.7,
+            lfo_pw: 0.3,
+            filter: FilterType::Off,
+            amp_env: Adsr::new(0.002, 0.25, 0.85, 0.12),
+            vel_sens: 0.2,
+            ..base(Wave::Square, Wave::Square)
+        },
+    )
+}
+
+/// Sawtooth lead with its own delayed vibrato, a little filtered.
+pub fn sid_saw_lead() -> Instrument {
+    sid(
+        "SID Saw Lead",
+        0.42,
+        Analog {
+            osc_mix: 0.0,
+            cutoff: 5000.0,
+            resonance: 0.2,
+            amp_env: Adsr::new(0.002, 0.3, 0.8, 0.15),
+            lfo_rate: 6.5,
+            lfo_pitch: 0.3,
+            lfo_delay: 0.25,
+            vel_sens: 0.2,
+            ..base(Wave::Saw, Wave::Saw)
+        },
+    )
+}
+
+/// Oscillator 3 hard-syncs the lead voice, the envelope sweeping it: a screaming lead.
+pub fn sid_sync_lead() -> Instrument {
+    sid(
+        "SID Sync Lead",
+        0.38,
+        Analog {
+            sync: true,
+            osc_mix: 1.0,
+            osc2_semi: 7.0,
+            osc2_env: 14.0,
+            filter: FilterType::Off,
+            filter_env: Adsr::new(0.001, 0.35, 0.3, 0.2),
+            amp_env: Adsr::new(0.002, 0.3, 0.85, 0.15),
+            vel_sens: 0.2,
+            ..base(Wave::Saw, Wave::Saw)
+        },
+    )
+}
+
+/// The driving 16th-note bass: a narrow pulse through the resonant 12 dB low-pass, plucked
+/// by the filter envelope.
+pub fn sid_bass() -> Instrument {
+    sid(
+        "SID Bass",
+        0.42,
+        Analog {
+            osc_mix: 0.0,
+            pulse_width: 0.3,
+            cutoff: 500.0,
+            resonance: 0.45,
+            filter_env_amount: 2.6,
+            filter_env: Adsr::new(0.001, 0.14, 0.15, 0.06),
+            amp_env: Adsr::new(0.001, 0.18, 0.55, 0.04),
+            key_track: 0.3,
+            vel_sens: 0.4,
+            ..base(Wave::Square, Wave::Square)
+        },
+    )
+}
+
+/// Sawtooth through a nearly self-oscillating filter: sweep it with Zxx.
+pub fn sid_filter_bass() -> Instrument {
+    sid(
+        "SID Filter Bass",
+        0.4,
+        Analog {
+            osc_mix: 0.0,
+            cutoff: 350.0,
+            resonance: 0.75,
+            filter_env_amount: 1.8,
+            filter_env: Adsr::new(0.001, 0.2, 0.2, 0.08),
+            amp_env: Adsr::new(0.001, 0.2, 0.7, 0.05),
+            key_track: 0.4,
+            vel_sens: 0.3,
+            ..base(Wave::Saw, Wave::Saw)
+        },
+    )
+}
+
+/// A steady square for chord arpeggios: one note plus Jxy, cycling through the chord at the
+/// tick rate, the way the C64 played chords on one voice.
+pub fn sid_arp() -> Instrument {
+    sid(
+        "SID Arp Chord",
+        0.26,
+        Analog {
+            osc_mix: 0.0,
+            pulse_width: 0.35,
+            lfo_rate: 0.4,
+            lfo_pw: 0.15,
+            filter: FilterType::Off,
+            amp_env: Adsr::new(0.001, 0.4, 0.75, 0.08),
+            vel_sens: 0.2,
+            ..base(Wave::Square, Wave::Square)
+        },
+    )
+}
+
+/// Triangle ring-modulated by a voice a fifth and two octaves up: bells and gongs.
+pub fn sid_ring_bell() -> Instrument {
+    sid(
+        "SID Ring Bell",
+        0.4,
+        Analog {
+            osc_mix: 0.0,
+            osc2_semi: 31.0,
+            osc2_detune: 8.0,
+            ring: 1.0,
+            filter: FilterType::Off,
+            amp_env: Adsr::new(0.001, 1.2, 0.0, 0.6),
+            vel_sens: 0.3,
+            ..base(Wave::Triangle, Wave::Square)
+        },
+    )
+}
+
+/// The C64 kick: a noise click, then a pulse diving in pitch.
+pub fn sid_kick() -> Instrument {
+    sid(
+        "SID Kick",
+        0.6,
+        Analog {
+            osc_mix: 0.0,
+            pulse_width: 0.5,
+            pitch_env_amount: 30.0,
+            pitch_env_decay: 0.03,
+            noise_level: 0.5,
+            noise_decay: 0.012,
+            cutoff: 1800.0,
+            resonance: 0.1,
+            amp_env: Adsr::new(0.0005, 0.16, 0.0, 0.05),
+            key_track: 0.0,
+            vel_sens: 0.3,
+            ..base(Wave::Square, Wave::Square)
+        },
+    )
+}
+
+/// Snare: a burst of noise over a triangle that drops in pitch.
+pub fn sid_snare() -> Instrument {
+    sid(
+        "SID Snare",
+        0.45,
+        Analog {
+            osc_mix: 0.0,
+            pitch_env_amount: 12.0,
+            pitch_env_decay: 0.04,
+            noise_level: 0.9,
+            noise_decay: 0.2,
+            filter: FilterType::Off,
+            amp_env: Adsr::new(0.0005, 0.2, 0.0, 0.06),
+            vel_sens: 0.3,
+            ..base(Wave::Triangle, Wave::Triangle)
+        },
+    )
+}
+
+/// A short tick of high-passed noise.
+pub fn sid_hat() -> Instrument {
+    sid(
+        "SID Hat",
+        0.6,
+        Analog {
+            filter: FilterType::HighPass,
+            cutoff: 7000.0,
+            resonance: 0.1,
+            key_track: 0.0,
+            amp_env: Adsr::new(0.0005, 0.05, 0.0, 0.03),
+            vel_sens: 0.4,
+            ..base(Wave::Noise, Wave::Noise)
         },
     )
 }

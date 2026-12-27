@@ -442,6 +442,7 @@ impl Voice {
         let hp_a = 1.0 / (1.0 + TAU * a.hpf.min(nyq) / sr);
         // cross-mod index: osc2 swings osc1's frequency by up to ±4× at full depth
         let xmod = a.cross_mod.clamp(0.0, 1.0) * 4.0;
+        let ring = a.ring.clamp(0.0, 1.0);
         let mut i = 0;
         while i < n {
             let end = (i + SUB).min(n);
@@ -479,6 +480,12 @@ impl Voice {
             }
             wrap(&mut self.lfo_phase, a.lfo_rate * (end - i) as f32 / sr);
             let pitch_env = a.pitch_env_amount * (-self.time / a.pitch_env_decay.max(0.001)).exp();
+            let noise_gain = if a.noise_decay > 0.0 {
+                a.noise_level
+                    * (-crate::instrument::drum::DECAY_60DB * self.time / a.noise_decay).exp()
+            } else {
+                a.noise_level
+            };
             let pitch = self.pitch + pitch_env + lfo * a.lfo_pitch;
             let p2 = pitch + a.osc2_semi + a.osc2_detune / 100.0 + a.osc2_env * fenv[i];
             let mut dt1 = [0.0f32; MAX_UNISON];
@@ -525,7 +532,12 @@ impl Voice {
                     } else {
                         dt1[k]
                     };
-                    let o1 = osc(a.osc1, self.phase1[k], d1.abs(), pw, wt, &mut self.noise);
+                    let mut o1 = osc(a.osc1, self.phase1[k], d1.abs(), pw, wt, &mut self.noise);
+                    if ring > 0.0 {
+                        // the SID's ring mod: osc1 flips sign with osc2's square
+                        let sign = if self.phase2[k] < 0.5 { 1.0 } else { -1.0 };
+                        o1 *= 1.0 - ring + ring * sign;
+                    }
                     self.phase1[k] += d1;
                     let wrapped = self.phase1[k] >= 1.0;
                     if wrapped {
@@ -547,7 +559,7 @@ impl Voice {
                 wrap(&mut self.phase_sub, dt_sub);
                 let mut common = sub * a.sub_level;
                 if a.noise_level > 0.0 {
-                    common += xorshift(&mut self.noise) * a.noise_level;
+                    common += xorshift(&mut self.noise) * noise_gain;
                 }
                 xl += common;
                 xr += common;

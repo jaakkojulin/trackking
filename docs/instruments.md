@@ -23,6 +23,10 @@ A two-oscillator subtractive synth:
   neighbouring waves.
 - **Hard sync** of osc 2 to osc 1, with the filter envelope sweeping osc 2's pitch ("Osc2 env").
 - **Cross-mod**: osc 2 frequency-modulates osc 1 at audio rate, for bells and growls.
+- **Ring mod**: osc 1 flips sign with osc 2's square, as on the C64's SID chip. With osc 1 on
+  triangle and osc 2 at an odd interval it gives metallic bells and gongs.
+- **Noise**, steady or as a burst: "Noise decay" is the time for it to fade 60 dB after the
+  note starts (0 keeps it steady), for drums that start with noise and fall to a tone.
 - **Unison**: up to 7 stacked voices with detune and stereo spread.
 - **Drive** before the filter.
 - **Filter**: 12 or 24 dB low-pass, high-pass, band-pass, or a formant filter that morphs through
@@ -82,7 +86,9 @@ The 200+ factory presets are in these categories:
   Composer (808/909-style kits).
 - **Styles**: Techno & Rave, Electro (robot voices, vocoder-style choir), and Hits & FX.
 - **Classic synths**: Jupiter, Juno-6, Alpha Juno, CS-80, Mono/Poly, OB-X, Prophet-5, Minimoog,
-  Polysix, JX-8P, Odyssey, Solina, PPG Wave (wavetables) and DX7 (six-operator FM) styles.
+  Polysix, JX-8P, Odyssey, Solina, PPG Wave (wavetables), DX7 (six-operator FM) and SID (the
+  Commodore 64: pulse leads, filter basses, a chord voice for Jxy arpeggios, ring-mod bells and
+  drums) styles.
 - **Init**: plain starting points.
 
 **Ctrl-W** saves the current instrument as a user preset. User presets appear in the picker's

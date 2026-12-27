@@ -25,6 +25,8 @@ pub mod nightcarriage;
 pub mod polarorbit;
 #[cfg(test)]
 pub mod warehouse303;
+#[cfg(test)]
+pub mod zeropage;
 
 use serde::{Deserialize, Serialize};
 

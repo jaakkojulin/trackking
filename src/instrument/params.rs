@@ -84,6 +84,8 @@ const fn log(min: f32, max: f32, unit: &'static str) -> ParamKind {
 const TIME: ParamKind = log(0.0005, 20.0, "s");
 const HOLD: ParamKind = lin(0.0, 2.0, 0.01, "s");
 const LEVEL: ParamKind = lin(0.0, 1.0, 0.01, "");
+/// 0 = steady noise
+const NOISE_DECAY: ParamKind = lin(0.0, 2.0, 0.005, "s");
 
 const OFF_ON: [&str; 2] = ["Off", "On"];
 const NNA_NAMES: [&str; 3] = ["Note cut", "Note off", "Continue"];
@@ -256,6 +258,7 @@ fn analog_params() -> Vec<ParamDef> {
         ),
         pf!(Analog, a, "Sub osc", LEVEL, a.sub_level),
         pf!(Analog, a, "Noise", LEVEL, a.noise_level),
+        pf!(Analog, a, "Noise decay", NOISE_DECAY, a.noise_decay),
         pf!(Analog, a, "Drive", LEVEL, a.drive),
         ParamDef {
             label: "Hard sync",
@@ -278,6 +281,7 @@ fn analog_params() -> Vec<ParamDef> {
             a.osc2_env
         ),
         pf!(Analog, a, "Cross mod", LEVEL, a.cross_mod),
+        pf!(Analog, a, "Ring mod", LEVEL, a.ring),
         pf!(
             Analog,
             a,

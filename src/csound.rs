@@ -412,7 +412,8 @@ fn analog(a: &Analog, sr: f32) -> String {
     let use_lfo =
         a.lfo_pitch != 0.0 || a.lfo_cutoff != 0.0 || a.lfo_pw != 0.0 || (table && a.wt_lfo != 0.0);
     // time since the note started, at the start of each control period
-    let need_time = a.pitch_env_amount != 0.0 || (use_lfo && a.lfo_delay > 0.0);
+    let noise_burst = a.noise_level > 0.0 && a.noise_decay > 0.0;
+    let need_time = a.pitch_env_amount != 0.0 || (use_lfo && a.lfo_delay > 0.0) || noise_burst;
     if need_time {
         s.push_str("  ktime init 0\n");
     }
@@ -431,6 +432,14 @@ fn analog(a: &Analog, sr: f32) -> String {
             n(a.pitch_env_decay.max(0.001))
         );
         kp.push_str(" + kpenv");
+    }
+    if noise_burst {
+        let _ = writeln!(
+            s,
+            "  knoise = {} * exp(-6.907755 * ktime / {})",
+            n(a.noise_level),
+            n(a.noise_decay)
+        );
     }
     if need_time {
         s.push_str("  ktime += ksmps / sr\n");
@@ -559,6 +568,27 @@ fn analog(a: &Analog, sr: f32) -> String {
                 s.push_str(&vco(&format!("a2_{k}"), a.osc2, &cps2, ph2, &seed2));
             }
         }
+        if need1 && a.ring > 0.0 {
+            let r = a.ring.clamp(0.0, 1.0);
+            if !(a.sync && a.osc_mix > 0.0) {
+                if a.sync {
+                    let _ = writeln!(
+                        s,
+                        "  aph2_{k}, aign{k} syncphasor {cps2}, async{k}, {}",
+                        n(ph2)
+                    );
+                } else {
+                    let _ = writeln!(s, "  aph2_{k} phasor {cps2}, {}", n(ph2));
+                }
+            }
+            // +1 for the first half of osc2's cycle, -1 for the second
+            let _ = writeln!(
+                s,
+                "  a1_{k} = a1_{k} * ({} + {} * limit((0.5 - aph2_{k}) * 1e9, -1, 1))",
+                n(1.0 - r),
+                n(r)
+            );
+        }
         let mut v = Vec::new();
         if need1 {
             v.push(format!("a1_{k} * {}", n(1.0 - a.osc_mix)));
@@ -588,7 +618,11 @@ fn analog(a: &Analog, sr: f32) -> String {
     }
     if a.noise_level > 0.0 {
         s.push_str("  anoise rand 1, p10, 1\n");
-        common.push(format!("anoise * {}", n(a.noise_level)));
+        if noise_burst {
+            common.push("anoise * knoise".into());
+        } else {
+            common.push(format!("anoise * {}", n(a.noise_level)));
+        }
     }
     if !common.is_empty() {
         let c = common.join(" + ");

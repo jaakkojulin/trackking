@@ -241,6 +241,14 @@ pub struct Analog {
     /// Cross-modulation: osc2 frequency-modulates osc1 at audio rate (0..1), for the
     /// clangorous bells and growls of 80s poly synths.
     pub cross_mod: f32,
+    /// SID-style ring modulation (0..1): osc1 is multiplied by the sign of osc2's square, so
+    /// the two pitches give a metallic, inharmonic tone. Best with osc1 on triangle.
+    #[serde(default)]
+    pub ring: f32,
+    /// Seconds for the noise to fall 60 dB (0 = steady): a burst at the note start, for
+    /// C64-style drums that open with noise and fall to a pitched tone.
+    #[serde(default)]
+    pub noise_decay: f32,
     /// Non-resonant high-pass after the main filter, in Hz (20 = off). Thins pads and strings.
     pub hpf: f32,
     /// Juno-style stereo chorus: mix (0 = off, 1 = dry and wet equal) and sweep rate in Hz
@@ -295,6 +303,8 @@ impl Default for Analog {
             phaser_rate: 0.3,
             vowel: 0.0,
             cross_mod: 0.0,
+            ring: 0.0,
+            noise_decay: 0.0,
             hpf: 20.0,
             chorus: 0.0,
             chorus_rate: 0.5,

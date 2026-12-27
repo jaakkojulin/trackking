@@ -5,7 +5,7 @@
 use super::presets::*;
 use super::*;
 
-pub const CATEGORIES: [&str; 28] = [
+pub const CATEGORIES: [&str; 29] = [
     "Keys",
     "Bass",
     "Leads",
@@ -32,6 +32,7 @@ pub const CATEGORIES: [&str; 28] = [
     "Solina Style",
     "PPG Wave Style",
     "DX7 Style",
+    "SID Style",
     "Hits & FX",
     "Init",
 ];
@@ -2574,6 +2575,21 @@ pub fn factory() -> Vec<Preset> {
             ],
         ),
         (
+            "SID Style",
+            vec![
+                classic::sid_pwm_lead(),
+                classic::sid_saw_lead(),
+                classic::sid_sync_lead(),
+                classic::sid_bass(),
+                classic::sid_filter_bass(),
+                classic::sid_arp(),
+                classic::sid_ring_bell(),
+                classic::sid_kick(),
+                classic::sid_snare(),
+                classic::sid_hat(),
+            ],
+        ),
+        (
             "Hits & FX",
             vec![
                 orchestra_hit(),
@@ -2622,6 +2638,9 @@ fn default_sends(category: &str, i: &mut Instrument) {
         (_, "JP Sync Lead" | "JP Unison Lead") => (0.25, 0.3),
         ("Jupiter Style", _) => (0.05, 0.3),
         (_, "Juno Arp" | "AJ Pluck" | "MP Arp Pluck") => (0.3, 0.2),
+        ("SID Style", n) if n.contains("Lead") => (0.15, 0.1),
+        ("SID Style", n) if n.contains("Bell") => (0.1, 0.2),
+        ("SID Style", _) => (0.0, 0.0),
         (_, n) if n.ends_with("Bass") => (0.0, 0.05),
         (_, n) if n.contains("Lead") => (0.25, 0.3),
         (_, n) if n.contains("Pad") || n.contains("Strings") => (0.0, 0.45),
