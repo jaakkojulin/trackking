@@ -625,7 +625,7 @@ mod tests {
 
     #[test]
     fn monitor_tracks_playback_position() {
-        let mut e = Engine::new(Arc::new(crate::song::demo_miami::demo_song()), 48000.0);
+        let mut e = Engine::new(Arc::new(crate::song::biscaynenights::demo_song()), 48000.0);
         e.play(PlayMode::Song, 0, 0);
         let mut buf = vec![0.0; 2 * 256];
         // ~1 second of 256-frame callbacks

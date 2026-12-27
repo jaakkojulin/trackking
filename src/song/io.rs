@@ -66,7 +66,7 @@ mod tests {
 
     #[test]
     fn round_trip() {
-        let mut song = super::super::demo_miami::demo_song();
+        let mut song = super::super::biscaynenights::demo_song();
         let data = SampleData {
             channels: 1,
             rate: 22050,

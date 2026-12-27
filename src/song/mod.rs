@@ -1,20 +1,20 @@
 //! Song data model: patterns, cells, order list, channel settings, instruments.
 
 #[cfg(test)]
+pub mod biscaynenights;
+#[cfg(test)]
+pub mod cinematic1986;
+#[cfg(test)]
 pub mod demo;
 #[cfg(test)]
-pub mod demo1986;
-#[cfg(test)]
-pub mod demo_electro;
-#[cfg(test)]
-pub mod demo_jarre;
-#[cfg(test)]
-pub mod demo_miami;
-#[cfg(test)]
-pub mod demo_techno;
-#[cfg(test)]
-pub mod demo_vangelis;
+pub mod gridcity;
 pub mod io;
+#[cfg(test)]
+pub mod magneticshore;
+#[cfg(test)]
+pub mod neonrain;
+#[cfg(test)]
+pub mod warehouse303;
 
 use serde::{Deserialize, Serialize};
 

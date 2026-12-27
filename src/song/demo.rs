@@ -106,20 +106,35 @@ pub(super) fn release_idle_channels(s: &mut Song) {
     }
 }
 
+/// Every example song, by its file name in `examples/` (without `.tkk`).
+pub fn examples() -> Vec<(&'static str, super::Song)> {
+    vec![
+        ("biscaynenights", super::biscaynenights::demo_song()),
+        ("cinematic1986", super::cinematic1986::demo_song()),
+        ("warehouse303", super::warehouse303::demo_song()),
+        ("neonrain", super::neonrain::demo_song()),
+        ("magneticshore", super::magneticshore::demo_song()),
+        ("gridcity", super::gridcity::demo_song()),
+    ]
+}
+
 #[cfg(test)]
-mod hanging_tests {
+mod tests {
+    /// Rewrites `examples/*.tkk` from the song modules.
+    /// Run with: cargo test regenerate_examples -- --ignored
+    #[test]
+    #[ignore]
+    fn regenerate_examples() {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("examples");
+        for (name, song) in super::examples() {
+            crate::song::io::save(&song, &dir.join(format!("{name}.tkk"))).unwrap();
+        }
+    }
+
     #[test]
     fn no_notes_left_hanging_in_examples() {
-        let songs = [
-            ("biscaynenights", super::super::demo_miami::demo_song()),
-            ("cinematic1986", super::super::demo1986::demo_song()),
-            ("warehouse303", super::super::demo_techno::demo_song()),
-            ("neonrain", super::super::demo_vangelis::demo_song()),
-            ("magneticshore", super::super::demo_jarre::demo_song()),
-            ("gridcity", super::super::demo_electro::demo_song()),
-        ];
         let mut all = Vec::new();
-        for (name, s) in &songs {
+        for (name, s) in &super::examples() {
             for h in super::notes_left_hanging(s) {
                 all.push(format!("{name}: {h}"));
             }

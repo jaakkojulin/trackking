@@ -194,7 +194,7 @@ mod tests {
     use super::*;
 
     fn short_song() -> Arc<Song> {
-        let mut s = crate::song::demo_miami::demo_song();
+        let mut s = crate::song::biscaynenights::demo_song();
         s.orders = vec![1, crate::song::ORDER_END];
         Arc::new(s)
     }

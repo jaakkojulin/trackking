@@ -493,40 +493,6 @@ mod tests {
     use crate::export::{Progress, render_song};
     use std::sync::Arc;
 
-    /// Rewrites the example songs from the code in this module and `demo.rs`.
-    /// Run with: cargo test regenerate_examples -- --ignored
-    #[test]
-    #[ignore]
-    fn regenerate_examples() {
-        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("examples");
-        crate::song::io::save(
-            &crate::song::demo_miami::demo_song(),
-            &dir.join("biscaynenights.tkk"),
-        )
-        .unwrap();
-        crate::song::io::save(&demo_song(), &dir.join("cinematic1986.tkk")).unwrap();
-        crate::song::io::save(
-            &crate::song::demo_techno::demo_song(),
-            &dir.join("warehouse303.tkk"),
-        )
-        .unwrap();
-        crate::song::io::save(
-            &crate::song::demo_vangelis::demo_song(),
-            &dir.join("neonrain.tkk"),
-        )
-        .unwrap();
-        crate::song::io::save(
-            &crate::song::demo_jarre::demo_song(),
-            &dir.join("magneticshore.tkk"),
-        )
-        .unwrap();
-        crate::song::io::save(
-            &crate::song::demo_electro::demo_song(),
-            &dir.join("gridcity.tkk"),
-        )
-        .unwrap();
-    }
-
     #[test]
     fn renders_cleanly() {
         let samples = render_song(Arc::new(demo_song()), 44100, 6.0, &Progress::default()).unwrap();

@@ -846,7 +846,7 @@ mod tests {
     /// Renders every screen; run with `--nocapture` to eyeball the layout.
     #[test]
     fn render_all_screens() {
-        let mut app = app::build(crate::song::demo_miami::demo_song(), None);
+        let mut app = app::build(crate::song::biscaynenights::demo_song(), None);
         let mut term = Terminal::new(TestBackend::new(150, 46)).unwrap();
         let key = |c| KeyEvent::new(c, KeyModifiers::NONE);
         for (screen, keys) in [
