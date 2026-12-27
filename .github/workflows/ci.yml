@@ -8,6 +8,8 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # full history + tags, for the git-describe version
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy

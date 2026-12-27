@@ -138,7 +138,7 @@ fn draw_header(f: &mut Frame, app: &App, area: Rect) {
         Style::default().fg(t.dim).bg(t.panel),
         area.width,
     );
-    let ver = concat!("v", env!("CARGO_PKG_VERSION"));
+    let ver = concat!("v", env!("TRACKKING_VERSION"));
     put(
         buf,
         area.width - ver.len() as u16 - 1,

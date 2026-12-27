@@ -24,7 +24,7 @@ use ratatui::crossterm::terminal::supports_keyboard_enhancement;
 
 #[derive(Parser, Debug)]
 #[command(
-    version,
+    version = env!("TRACKKING_VERSION"),
     about = "Terminal music tracker with sample, analog and FM instruments"
 )]
 struct Cli {

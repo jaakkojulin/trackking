@@ -46,6 +46,17 @@ best; others get the nearest 256-colour approximation. In kitty, WezTerm and Gho
 events give exact note lengths when you preview notes; other terminals auto-release after 0.7 s.
 On macOS, turn on "Use Option as Meta key" to get the Alt shortcuts.
 
+### Versions
+
+Releases are git tags named `vX.Y.Z` (keep `version` in Cargo.toml in step). Builds are
+stamped with `git describe`, shown by `trackking --version` and in the title bar: `0.1.0` on
+a tag, `0.1.0-12-g1b09cb1` twelve commits after it, plus `-dirty` with uncommitted changes.
+Builds without git history fall back to the Cargo.toml version.
+
+```sh
+git tag -a v0.2.0 -m "Trackking 0.2.0" && git push --follow-tags
+```
+
 ## Keys
 
 | Key | Action |
