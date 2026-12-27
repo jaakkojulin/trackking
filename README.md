@@ -21,8 +21,8 @@ brew install jaakkojulin/jaakkojulin/trackking
 Or download an archive for macOS (Apple Silicon) or Linux (x86_64, ARM) from
 [Releases](https://github.com/jaakkojulin/trackking/releases), unpack it and put `trackking` on
 your PATH. If macOS refuses to open a binary downloaded in a browser, run
-`xattr -d com.apple.quarantine trackking`. On Linux, the ALSA library (`libasound2`) must be
-installed; desktop systems have it.
+`xattr -d com.apple.quarantine trackking`. Linux binaries need glibc 2.39 or newer (Ubuntu 24.04,
+Debian 13, Fedora 40 or later) and the ALSA library (`libasound2`), which desktop systems have.
 
 To build from source, see [development](docs/development.md).
 

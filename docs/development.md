@@ -71,7 +71,8 @@ Pushing the tag starts `.github/workflows/release.yml`, which:
 4. writes `Formula/trackking.rb` with `scripts/homebrew-formula.sh` and pushes it to the tap,
    [jaakkojulin/homebrew-jaakkojulin](https://github.com/jaakkojulin/homebrew-jaakkojulin).
 
-Linux binaries are built on Ubuntu 22.04, so they run on distributions with glibc 2.35 or newer.
+Linux binaries are built on Ubuntu 24.04, so they need glibc 2.39 or newer (Ubuntu 24.04+,
+Debian 13+, Fedora 40+, current Arch and openSUSE Tumbleweed). On older systems, build from source.
 macOS builds are Apple Silicon only.
 
 ### One-time setup
