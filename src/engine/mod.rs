@@ -1,0 +1,653 @@
+//! Audio engine: sequencer + voice pool + mixer. One deterministic render path shared by
+//! real-time playback and offline export. Never allocates in `render`.
+
+pub mod fx;
+mod sequencer;
+pub mod voice;
+
+use std::f32::consts::FRAC_PI_4;
+use std::sync::Arc;
+
+use rtrb::{Consumer, Producer};
+
+use crate::instrument::{InstrumentKind, MidiOut};
+use crate::song::{MAX_CHANNELS, Song};
+use voice::{BLOCK, Voice};
+
+pub const MAX_VOICES: usize = 96;
+pub const SCOPE_LEN: usize = 1024;
+pub const LIVE_CHANNEL: usize = usize::MAX;
+
+pub type MidiMsg = [u8; 3];
+
+pub enum Command {
+    SetSong(Arc<Song>),
+    PlaySong {
+        order: usize,
+        row: usize,
+    },
+    PlayPattern {
+        pattern: usize,
+        row: usize,
+    },
+    Stop,
+    LiveNoteOn {
+        key: u32,
+        inst: u8,
+        note: u8,
+        velocity: f32,
+    },
+    LiveNoteOff {
+        key: u32,
+    },
+    AllNotesOff,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub enum PlayMode {
+    #[default]
+    Stopped,
+    Song,
+    Pattern,
+}
+
+/// Snapshot of engine state for the UI.
+#[derive(Clone)]
+pub struct Monitor {
+    pub mode: PlayMode,
+    pub order: usize,
+    pub pattern: usize,
+    pub row: usize,
+    pub tempo: u8,
+    pub speed: u8,
+    pub peak_l: f32,
+    pub peak_r: f32,
+    pub ch_peak: [f32; MAX_CHANNELS],
+    pub scope: [f32; SCOPE_LEN],
+    pub voices: usize,
+    pub load: f32,
+}
+
+impl Default for Monitor {
+    fn default() -> Self {
+        Monitor {
+            mode: PlayMode::Stopped,
+            order: 0,
+            pattern: 0,
+            row: 0,
+            tempo: 125,
+            speed: 6,
+            peak_l: 0.0,
+            peak_r: 0.0,
+            ch_peak: [0.0; MAX_CHANNELS],
+            scope: [0.0; SCOPE_LEN],
+            voices: 0,
+            load: 0.0,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Default)]
+struct ChannelState {
+    voice: Option<usize>,
+    inst: u8,
+    /// current base pitch (MIDI, fractional), after slides
+    pitch: f32,
+    /// 0..=64 note volume
+    vol: u8,
+    /// 0..=64 channel volume (Mxx)
+    chan_vol: u8,
+    /// relative pan offset set by effects
+    pan: f32,
+    effect: u8,
+    param: u8,
+    porta_target: f32,
+    vib_phase: f32,
+    vib_speed: u8,
+    vib_depth: u8,
+    arp_offset: f32,
+    vib_offset: f32,
+    mem_d: u8,
+    mem_ef: u8,
+    mem_g: u8,
+    mem_j: u8,
+    mem_o: u8,
+    mem_q: u8,
+    cut_tick: Option<u8>,
+    delayed: Option<(u8, crate::song::Cell)>,
+    /// Zxx filter offset in octaves (persists until changed)
+    cutoff_oct: f32,
+}
+
+impl ChannelState {
+    fn reset() -> Self {
+        ChannelState {
+            vol: 64,
+            chan_vol: 64,
+            ..Default::default()
+        }
+    }
+}
+
+struct Seq {
+    mode: PlayMode,
+    order: usize,
+    pattern: usize,
+    row: usize,
+    tick: u32,
+    speed: u8,
+    tempo: u8,
+    global_vol: u8,
+    /// samples until next tick
+    tick_left: f64,
+    pending_jump: Option<usize>,
+    pending_break: Option<usize>,
+    pattern_delay: u8,
+}
+
+pub struct Engine {
+    pub sr: f32,
+    song: Arc<Song>,
+    voices: Vec<Voice>,
+    chans: [ChannelState; MAX_CHANNELS],
+    seq: Seq,
+    age: u64,
+    mix_l: [f32; BLOCK],
+    mix_r: [f32; BLOCK],
+    tmp_l: [f32; BLOCK],
+    tmp_r: [f32; BLOCK],
+    send_delay: [[f32; BLOCK]; 2],
+    send_reverb: [[f32; BLOCK]; 2],
+    delay: fx::Delay,
+    reverb: fx::Reverb,
+    scope: [f32; SCOPE_LEN],
+    scope_pos: usize,
+    peak: [f32; 2],
+    ch_peak: [f32; MAX_CHANNELS],
+    midi_programs: [i16; 16],
+    /// Export mode: stop instead of looping, and flag `ended`.
+    pub stop_at_end: bool,
+    pub ended: bool,
+    visited: Vec<u64>,
+    inbox: Vec<Consumer<Command>>,
+    song_return: Option<Producer<Arc<Song>>>,
+    midi_out: Option<Producer<MidiMsg>>,
+}
+
+impl Engine {
+    pub fn new(song: Arc<Song>, sr: f32) -> Self {
+        let seq = Seq {
+            mode: PlayMode::Stopped,
+            order: 0,
+            pattern: 0,
+            row: 0,
+            tick: 0,
+            speed: song.speed,
+            tempo: song.tempo,
+            global_vol: song.global_volume,
+            tick_left: 0.0,
+            pending_jump: None,
+            pending_break: None,
+            pattern_delay: 0,
+        };
+        Engine {
+            sr,
+            song,
+            voices: vec![Voice::default(); MAX_VOICES],
+            chans: [ChannelState::reset(); MAX_CHANNELS],
+            seq,
+            age: 0,
+            mix_l: [0.0; BLOCK],
+            mix_r: [0.0; BLOCK],
+            tmp_l: [0.0; BLOCK],
+            tmp_r: [0.0; BLOCK],
+            send_delay: [[0.0; BLOCK]; 2],
+            send_reverb: [[0.0; BLOCK]; 2],
+            delay: fx::Delay::new(sr),
+            reverb: fx::Reverb::new(sr),
+            scope: [0.0; SCOPE_LEN],
+            scope_pos: 0,
+            peak: [0.0; 2],
+            ch_peak: [0.0; MAX_CHANNELS],
+            midi_programs: [-1; 16],
+            stop_at_end: false,
+            ended: false,
+            visited: vec![0; 256 * 256 / 64 * 4],
+            inbox: Vec::new(),
+            song_return: None,
+            midi_out: None,
+        }
+    }
+
+    /// Change sample rate; reallocates effect buffers (call off the audio thread).
+    pub fn set_sample_rate(&mut self, sr: f32) {
+        self.sr = sr;
+        self.delay = fx::Delay::new(sr);
+        self.reverb = fx::Reverb::new(sr);
+    }
+
+    pub fn attach_inbox(&mut self, c: Consumer<Command>) {
+        self.inbox.push(c);
+    }
+
+    pub fn attach_song_return(&mut self, p: Producer<Arc<Song>>) {
+        self.song_return = Some(p);
+    }
+
+    pub fn attach_midi_out(&mut self, p: Producer<MidiMsg>) {
+        self.midi_out = Some(p);
+    }
+
+    pub fn mode(&self) -> PlayMode {
+        self.seq.mode
+    }
+
+    pub fn order(&self) -> usize {
+        self.seq.order
+    }
+
+    pub fn active_voices(&self) -> usize {
+        self.voices.iter().filter(|v| v.active).count()
+    }
+
+    fn drain_inbox(&mut self) {
+        for i in 0..self.inbox.len() {
+            while let Ok(cmd) = self.inbox[i].pop() {
+                self.handle(cmd);
+            }
+        }
+    }
+
+    pub fn handle(&mut self, cmd: Command) {
+        match cmd {
+            Command::SetSong(s) => {
+                let old = std::mem::replace(&mut self.song, s);
+                if let Some(p) = &mut self.song_return {
+                    // Hand the old snapshot back so it is freed off the audio thread.
+                    let _ = p.push(old);
+                }
+            }
+            Command::PlaySong { order, row } => self.play(PlayMode::Song, order, row),
+            Command::PlayPattern { pattern, row } => {
+                self.play(PlayMode::Pattern, 0, row);
+                self.seq.pattern = pattern;
+            }
+            Command::Stop => {
+                self.stop();
+                self.delay.clear();
+                self.reverb.clear();
+            }
+            Command::LiveNoteOn {
+                key,
+                inst,
+                note,
+                velocity,
+            } => self.live_note_on(key, inst, note, velocity),
+            Command::LiveNoteOff { key } => {
+                for i in 0..self.voices.len() {
+                    let v = &self.voices[i];
+                    if v.active && v.channel == LIVE_CHANNEL && v.live_key == key && !v.released {
+                        self.release_voice(i);
+                    }
+                }
+            }
+            Command::AllNotesOff => {
+                for i in 0..self.voices.len() {
+                    if self.voices[i].active {
+                        self.kill_voice(i);
+                    }
+                }
+            }
+        }
+    }
+
+    pub fn play(&mut self, mode: PlayMode, order: usize, row: usize) {
+        self.stop_voices();
+        self.chans = [ChannelState::reset(); MAX_CHANNELS];
+        let s = &self.song;
+        self.seq.mode = mode;
+        self.seq.speed = s.speed.max(1);
+        self.seq.tempo = s.tempo.max(32);
+        self.seq.global_vol = s.global_volume;
+        self.seq.tick = 0;
+        self.seq.tick_left = 0.0;
+        self.seq.pending_break = None;
+        self.seq.pending_jump = None;
+        self.seq.pattern_delay = 0;
+        self.seq.row = row;
+        self.ended = false;
+        self.visited.iter_mut().for_each(|v| *v = 0);
+        if mode == PlayMode::Song {
+            self.seq.order = order;
+            if !self.enter_order(order) {
+                self.seq.mode = PlayMode::Stopped;
+                self.ended = true;
+            }
+            self.seq.row = row;
+        }
+    }
+
+    /// Send every sounding voice into its release phase (used at the end of an export).
+    pub fn release_all(&mut self) {
+        for i in 0..self.voices.len() {
+            if self.voices[i].active && !self.voices[i].released {
+                self.release_voice(i);
+            }
+        }
+    }
+
+    pub fn stop(&mut self) {
+        self.seq.mode = PlayMode::Stopped;
+        self.stop_voices();
+    }
+
+    fn stop_voices(&mut self) {
+        for i in 0..self.voices.len() {
+            if self.voices[i].active && self.voices[i].channel != LIVE_CHANNEL {
+                self.kill_voice(i);
+            }
+        }
+        for c in self.chans.iter_mut() {
+            c.voice = None;
+        }
+    }
+
+    fn send_midi(&mut self, msg: MidiMsg) {
+        if let Some(p) = &mut self.midi_out {
+            let _ = p.push(msg);
+        }
+    }
+
+    fn midi_note_off(&mut self, i: usize) {
+        if let Some((ch, note)) = self.voices[i].midi_note.take() {
+            self.send_midi([0x80 | ch, note, 0]);
+        }
+    }
+
+    fn release_voice(&mut self, i: usize) {
+        self.voices[i].release();
+        self.midi_note_off(i);
+    }
+
+    fn kill_voice(&mut self, i: usize) {
+        self.voices[i].kill();
+        self.midi_note_off(i);
+    }
+
+    fn end_voice(&mut self, i: usize) {
+        self.midi_note_off(i);
+        self.voices[i].active = false;
+        let ch = self.voices[i].channel;
+        if ch < MAX_CHANNELS && self.chans[ch].voice == Some(i) {
+            self.chans[ch].voice = None;
+        }
+    }
+
+    fn alloc_voice(&mut self) -> usize {
+        if let Some(i) = self.voices.iter().position(|v| !v.active) {
+            return i;
+        }
+        // steal: prefer the oldest released/background voice, otherwise the oldest
+        let pick = self
+            .voices
+            .iter()
+            .enumerate()
+            .filter(|(_, v)| !v.foreground || v.released)
+            .min_by_key(|(_, v)| v.age)
+            .or_else(|| self.voices.iter().enumerate().min_by_key(|(_, v)| v.age))
+            .map(|(i, _)| i)
+            .unwrap_or(0);
+        self.end_voice(pick);
+        pick
+    }
+
+    /// Start a voice. Returns the voice index.
+    fn start_voice(
+        &mut self,
+        inst_no: u8,
+        channel: usize,
+        midi_note: u8,
+        velocity: f32,
+        offset: usize,
+    ) -> Option<usize> {
+        let song = self.song.clone();
+        let inst = song.instrument(inst_no)?;
+        if matches!(inst.kind, InstrumentKind::Empty) {
+            return None;
+        }
+        let i = self.alloc_voice();
+        self.age += 1;
+        let pitch = midi_note as f32 + inst.transpose as f32;
+        self.voices[i].start(inst_no, inst, channel, pitch, velocity, self.age);
+        self.voices[i].pos = offset as f64;
+        self.voices[i].gain = inst.volume;
+        self.voices[i].pan = inst.pan;
+        if let InstrumentKind::MidiOut(MidiOut {
+            channel: mch,
+            program,
+        }) = inst.kind
+        {
+            let mch = mch & 0x0F;
+            if program >= 0 && self.midi_programs[mch as usize] != program {
+                self.midi_programs[mch as usize] = program;
+                self.send_midi([0xC0 | mch, program as u8 & 0x7F, 0]);
+            }
+            let note = (pitch.round() as i32).clamp(0, 127) as u8;
+            let vel = ((velocity * 127.0).round() as i32).clamp(1, 127) as u8;
+            self.send_midi([0x90 | mch, note, vel]);
+            self.voices[i].midi_note = Some((mch, note));
+        }
+        Some(i)
+    }
+
+    fn live_note_on(&mut self, key: u32, inst: u8, note: u8, velocity: f32) {
+        for i in 0..self.voices.len() {
+            let v = &self.voices[i];
+            if v.active && v.channel == LIVE_CHANNEL && v.live_key == key && !v.released {
+                self.release_voice(i);
+            }
+        }
+        if let Some(i) = self.start_voice(inst, LIVE_CHANNEL, note, velocity, 0) {
+            self.voices[i].live_key = key;
+            self.voices[i].gain *= 0.4 + 0.6 * velocity;
+        }
+    }
+
+    /// Render interleaved stereo frames into `out` (len = frames * 2).
+    pub fn render(&mut self, out: &mut [f32]) {
+        self.drain_inbox();
+        let frames = out.len() / 2;
+        let mut f = 0;
+        while f < frames {
+            if self.seq.mode != PlayMode::Stopped && self.seq.tick_left <= 0.0 {
+                self.do_tick();
+                let spt = self.sr as f64 * 2.5 / self.seq.tempo.max(32) as f64;
+                self.seq.tick_left += spt;
+            }
+            let mut n = BLOCK.min(frames - f);
+            if self.seq.mode != PlayMode::Stopped {
+                n = n.min(self.seq.tick_left.ceil().max(1.0) as usize);
+            }
+            self.render_block(n);
+            let mv = self.song.mix_volume;
+            for i in 0..n {
+                let l = (self.mix_l[i] * mv).tanh();
+                let r = (self.mix_r[i] * mv).tanh();
+                out[(f + i) * 2] = l;
+                out[(f + i) * 2 + 1] = r;
+                self.peak[0] = self.peak[0].max(l.abs());
+                self.peak[1] = self.peak[1].max(r.abs());
+                self.scope[self.scope_pos] = (l + r) * 0.5;
+                self.scope_pos = (self.scope_pos + 1) % SCOPE_LEN;
+            }
+            if self.seq.mode != PlayMode::Stopped {
+                self.seq.tick_left -= n as f64;
+            }
+            f += n;
+        }
+    }
+
+    fn render_block(&mut self, n: usize) {
+        self.mix_l[..n].fill(0.0);
+        self.mix_r[..n].fill(0.0);
+        for b in self
+            .send_delay
+            .iter_mut()
+            .chain(self.send_reverb.iter_mut())
+        {
+            b[..n].fill(0.0);
+        }
+        let song = self.song.clone();
+        for i in 0..self.voices.len() {
+            if !self.voices[i].active {
+                continue;
+            }
+            let Some(inst) = song.instrument(self.voices[i].inst) else {
+                self.end_voice(i);
+                continue;
+            };
+            let v = &mut self.voices[i];
+            let alive = v.render(inst, self.sr, &mut self.tmp_l[..n], &mut self.tmp_r[..n]);
+            let ch = v.channel;
+            let muted = ch < MAX_CHANNELS && song.channel_settings.get(ch).is_some_and(|c| c.mute);
+            let g = if muted { 0.0 } else { v.gain };
+            let angle = (v.pan.clamp(-1.0, 1.0) + 1.0) * FRAC_PI_4;
+            let tl = g * angle.cos() * std::f32::consts::SQRT_2;
+            let tr = g * angle.sin() * std::f32::consts::SQRT_2;
+            let dl = (tl - v.cur_l) / n as f32;
+            let dr = (tr - v.cur_r) / n as f32;
+            let mut pk = 0.0f32;
+            let (ds, rs) = (inst.delay_send, inst.reverb_send);
+            for j in 0..n {
+                v.cur_l += dl;
+                v.cur_r += dr;
+                let a = self.tmp_l[j] * v.cur_l;
+                let b = self.tmp_r[j] * v.cur_r;
+                self.mix_l[j] += a;
+                self.mix_r[j] += b;
+                pk = pk.max(a.abs().max(b.abs()));
+                if ds > 0.0 {
+                    self.send_delay[0][j] += a * ds;
+                    self.send_delay[1][j] += b * ds;
+                }
+                if rs > 0.0 {
+                    self.send_reverb[0][j] += a * rs;
+                    self.send_reverb[1][j] += b * rs;
+                }
+            }
+            v.cur_l = tl;
+            v.cur_r = tr;
+            if ch < MAX_CHANNELS {
+                self.ch_peak[ch] = self.ch_peak[ch].max(pk);
+            }
+            if !alive {
+                self.end_voice(i);
+            }
+        }
+        // send effect returns
+        let fxs = &song.fx;
+        let row_secs = self.seq.speed.max(1) as f32 * 2.5 / self.seq.tempo.max(32) as f32;
+        let delay_samples = fxs.delay_rows.max(0.01) * row_secs * self.sr;
+        let [dl, dr] = &self.send_delay;
+        self.delay.process(
+            fxs,
+            delay_samples,
+            (&dl[..n], &dr[..n]),
+            (&mut self.mix_l[..n], &mut self.mix_r[..n]),
+        );
+        let [rl, rr] = &self.send_reverb;
+        self.reverb.process(
+            fxs,
+            (&rl[..n], &rr[..n]),
+            (&mut self.mix_l[..n], &mut self.mix_r[..n]),
+        );
+    }
+
+    /// Copy state for the UI. Peaks accumulate until the UI resets them.
+    pub fn fill_monitor(&mut self, m: &mut Monitor) {
+        m.mode = self.seq.mode;
+        m.order = self.seq.order;
+        m.pattern = self.seq.pattern;
+        m.row = self.seq.row;
+        m.tempo = self.seq.tempo;
+        m.speed = self.seq.speed;
+        m.peak_l = m.peak_l.max(self.peak[0]);
+        m.peak_r = m.peak_r.max(self.peak[1]);
+        for c in 0..MAX_CHANNELS {
+            m.ch_peak[c] = m.ch_peak[c].max(self.ch_peak[c]);
+        }
+        self.peak = [0.0; 2];
+        self.ch_peak = [0.0; MAX_CHANNELS];
+        for i in 0..SCOPE_LEN {
+            m.scope[i] = self.scope[(self.scope_pos + i) % SCOPE_LEN];
+        }
+        m.voices = self.active_voices();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::song::{Cell, Song};
+
+    fn song_with_note() -> Song {
+        let mut s = Song::new();
+        let p = s.pattern_mut(0);
+        *p.cell_mut(0, 0).unwrap() = Cell {
+            note: 61,
+            instrument: 1,
+            ..Default::default()
+        };
+        s
+    }
+
+    #[test]
+    fn row_timing_matches_tempo() {
+        // 125 BPM, speed 6: tick = 2.5/125 s = 20ms, row = 120ms
+        let mut s = song_with_note();
+        s.orders = vec![0, crate::song::ORDER_END];
+        let sr = 48000.0;
+        let mut e = Engine::new(Arc::new(s), sr);
+        e.stop_at_end = true;
+        e.play(PlayMode::Song, 0, 0);
+        let mut buf = vec![0.0; 2 * 480];
+        let mut frames = 0usize;
+        while !e.ended && frames < 48000 * 20 {
+            e.render(&mut buf);
+            frames += 480;
+        }
+        let expected = (64.0 * 6.0 * sr as f64 * 2.5 / 125.0) as usize;
+        assert!(
+            (frames as isize - expected as isize).abs() < 1000,
+            "frames {frames} expected {expected}"
+        );
+    }
+
+    #[test]
+    fn monitor_tracks_playback_position() {
+        let mut e = Engine::new(Arc::new(crate::song::demo_miami::demo_song()), 48000.0);
+        e.play(PlayMode::Song, 0, 0);
+        let mut buf = vec![0.0; 2 * 256];
+        // ~1 second of 256-frame callbacks
+        for _ in 0..190 {
+            e.render(&mut buf);
+        }
+        let mut m = Monitor::default();
+        e.fill_monitor(&mut m);
+        assert_eq!(m.mode, PlayMode::Song);
+        // 112 BPM speed 6 => ~7.5 rows per second
+        assert!((7..=9).contains(&m.row), "row {}", m.row);
+        assert!(m.voices > 0 && m.peak_l > 0.01);
+    }
+
+    #[test]
+    fn note_makes_sound() {
+        let mut e = Engine::new(Arc::new(song_with_note()), 48000.0);
+        e.play(PlayMode::Pattern, 0, 0);
+        let mut buf = vec![0.0; 2 * 4800];
+        e.render(&mut buf);
+        let rms = (buf.iter().map(|x| x * x).sum::<f32>() / buf.len() as f32).sqrt();
+        assert!(rms > 0.01, "rms {rms}");
+        assert!(buf.iter().all(|x| x.abs() <= 1.0));
+    }
+}

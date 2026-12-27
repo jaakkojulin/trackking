@@ -1,0 +1,693 @@
+//! A single sounding voice. All per-instrument DSP lives here; no allocation.
+
+use std::f32::consts::{FRAC_PI_4, PI, SQRT_2, TAU};
+
+use crate::instrument::envelope::Env;
+use crate::instrument::{
+    Analog, FilterType, Fm, Instrument, InstrumentKind, LoopMode, MAX_UNISON, SampleInst, Wave,
+    fm_carriers, midi_to_hz,
+};
+
+pub const BLOCK: usize = 64;
+const SUB: usize = 16;
+/// Radians of phase modulation at modulator level 1.0.
+const FM_INDEX: f32 = 5.0;
+
+#[derive(Clone, Default)]
+pub struct Voice {
+    pub active: bool,
+    /// 1-based instrument number
+    pub inst: u8,
+    /// tracker channel, or usize::MAX for live notes
+    pub channel: usize,
+    pub live_key: u32,
+    /// true while this is the voice a tracker channel is currently controlling
+    pub foreground: bool,
+    pub age: u64,
+    /// MIDI pitch including slides/vibrato (set by the sequencer)
+    pub pitch: f32,
+    pub velocity: f32,
+    pub released: bool,
+    /// tracker-side gain (cell vol × channel vol × global) and pan, applied with ramps
+    pub gain: f32,
+    pub pan: f32,
+    /// Filter cutoff offset in octaves from the Zxx effect.
+    pub cutoff_oct: f32,
+    pub cur_l: f32,
+    pub cur_r: f32,
+    /// de-click fade-out in progress
+    pub killing: bool,
+    kill_level: f32,
+    /// MIDI note sent for MidiOut instruments: (channel, note)
+    pub midi_note: Option<(u8, u8)>,
+    amp: Env,
+    fenv: Env,
+    op_env: [Env; 4],
+    // sample state
+    pub pos: f64,
+    backwards: bool,
+    // analog state
+    phase1: [f32; MAX_UNISON],
+    phase2: [f32; MAX_UNISON],
+    phase_sub: f32,
+    noise: u32,
+    /// filter state per channel (L, R) and stage: [ic1, ic2]
+    filt: [[[f32; 2]; 2]; 2],
+    lfo_phase: f32,
+    time: f32,
+    /// phaser all-pass states per channel, feedback memory, sweep phase
+    phaser: [[f32; 6]; 2],
+    phaser_fb: [f32; 2],
+    phaser_phase: f32,
+    // fm state
+    fm_phase: [f32; 4],
+    fb: [f32; 2],
+}
+
+#[inline]
+fn poly_blep(t: f32, dt: f32) -> f32 {
+    if t < dt {
+        let t = t / dt;
+        t + t - t * t - 1.0
+    } else if t > 1.0 - dt {
+        let t = (t - 1.0) / dt;
+        t * t + t + t + 1.0
+    } else {
+        0.0
+    }
+}
+
+#[inline]
+fn xorshift(state: &mut u32) -> f32 {
+    let mut x = *state;
+    x ^= x << 13;
+    x ^= x >> 17;
+    x ^= x << 5;
+    *state = x;
+    (x as f32 / u32::MAX as f32) * 2.0 - 1.0
+}
+
+#[inline]
+fn osc(wave: Wave, t: f32, dt: f32, pw: f32, noise: &mut u32) -> f32 {
+    match wave {
+        Wave::Saw => 2.0 * t - 1.0 - poly_blep(t, dt),
+        Wave::Square => {
+            let mut v = if t < pw { 1.0 } else { -1.0 };
+            v += poly_blep(t, dt);
+            let t2 = t - pw + if t < pw { 1.0 } else { 0.0 };
+            v -= poly_blep(t2, dt);
+            v
+        }
+        Wave::Triangle => 4.0 * (t - 0.5).abs() - 1.0,
+        Wave::Sine => (t * TAU).sin(),
+        Wave::Noise => xorshift(noise),
+    }
+}
+
+#[inline]
+fn wrap(p: &mut f32, inc: f32) {
+    *p += inc;
+    if *p >= 1.0 {
+        *p -= p.floor();
+    }
+}
+
+#[inline]
+fn hermite(xm1: f32, x0: f32, x1: f32, x2: f32, t: f32) -> f32 {
+    let c = (x1 - xm1) * 0.5;
+    let v = x0 - x1;
+    let w = c + v;
+    let a = w + v + (x2 - x0) * 0.5;
+    let b = w + a;
+    (((a * t) - b) * t + c) * t + x0
+}
+
+/// Filter coefficients for one TPT state-variable stage: (a1, a2, a3, k).
+type SvfCoef = (f32, f32, f32, f32);
+
+/// One step of a Simper/TPT state-variable filter; returns (low, band, high).
+#[inline]
+fn svf(st: &mut [f32; 2], x: f32, (a1, a2, a3, k): SvfCoef) -> (f32, f32, f32) {
+    let v3 = x - st[1];
+    let v1 = a1 * st[0] + a2 * v3;
+    let v2 = st[1] + a2 * st[0] + a3 * v3;
+    st[0] = 2.0 * v1 - st[0];
+    st[1] = 2.0 * v2 - st[1];
+    (v2, v1, x - k * v1 - v2)
+}
+
+#[inline]
+fn filter_sample(
+    st: &mut [[f32; 2]; 2],
+    mode: FilterType,
+    x: f32,
+    pre: SvfCoef,
+    main: SvfCoef,
+    f2_gain: f32,
+) -> f32 {
+    match mode {
+        FilterType::Off => x,
+        FilterType::LowPass => svf(&mut st[0], x, main).0,
+        FilterType::HighPass => svf(&mut st[0], x, main).2,
+        FilterType::BandPass => svf(&mut st[0], x, main).1 * main.3,
+        FilterType::LowPass24 => {
+            let y = svf(&mut st[0], x, pre).0;
+            svf(&mut st[1], y, main).0
+        }
+        // pre = first formant, main = second formant
+        FilterType::Formant => {
+            let f1 = svf(&mut st[0], x, pre).1 * pre.3;
+            let f2 = svf(&mut st[1], x, main).1 * main.3;
+            (f1 + f2 * f2_gain) * 1.4
+        }
+    }
+}
+
+/// First two formant frequencies (Hz) of the vowels A E I O U.
+const FORMANTS: [(f32, f32); 5] = [
+    (730.0, 1090.0),
+    (530.0, 1840.0),
+    (270.0, 2290.0),
+    (570.0, 840.0),
+    (300.0, 870.0),
+];
+
+/// Formants at a fractional vowel position, interpolated on a log-frequency scale.
+fn formants(v: f32) -> (f32, f32) {
+    let v = v.clamp(0.0, 4.0);
+    let i = (v as usize).min(3);
+    let t = v - i as f32;
+    let (a, b) = (FORMANTS[i], FORMANTS[i + 1]);
+    let lerp = |x: f32, y: f32| (x.ln() * (1.0 - t) + y.ln() * t).exp();
+    (lerp(a.0, b.0), lerp(a.1, b.1))
+}
+
+impl Voice {
+    pub fn start(
+        &mut self,
+        inst_no: u8,
+        inst: &Instrument,
+        channel: usize,
+        pitch: f32,
+        velocity: f32,
+        age: u64,
+    ) {
+        let seed = self.noise;
+        *self = Voice::default();
+        self.noise = if seed == 0 {
+            0x9E37_79B9 ^ (age as u32).wrapping_mul(2654435761)
+        } else {
+            seed
+        };
+        if self.noise == 0 {
+            self.noise = 1;
+        }
+        self.active = true;
+        self.inst = inst_no;
+        self.channel = channel;
+        self.age = age;
+        self.pitch = pitch;
+        self.velocity = velocity;
+        self.foreground = true;
+        self.gain = 1.0;
+        self.amp.trigger();
+        self.fenv.trigger();
+        for e in &mut self.op_env {
+            e.trigger();
+        }
+        if let InstrumentKind::Analog(a) = &inst.kind {
+            // Spread unison start phases so stacked voices don't phase-cancel. Voice 0 starts
+            // at zero so single sine/triangle oscillators (kicks, toms) begin without a click.
+            for k in 0..MAX_UNISON {
+                self.phase1[k] = (k as f32 * 0.379).fract();
+                self.phase2[k] = (k as f32 * 0.613 + 0.25).fract();
+            }
+            if a.sync {
+                self.phase2 = self.phase1;
+            }
+        }
+    }
+
+    pub fn release(&mut self) {
+        self.released = true;
+        self.amp.release();
+        self.fenv.release();
+        for e in &mut self.op_env {
+            e.release();
+        }
+    }
+
+    /// Fast fade to silence (note cut / voice stealing).
+    pub fn kill(&mut self) {
+        if !self.killing {
+            self.killing = true;
+            self.kill_level = 1.0;
+        }
+    }
+
+    /// Render into stereo buffers (overwrites). Returns false when the voice has finished.
+    pub fn render(&mut self, inst: &Instrument, sr: f32, l: &mut [f32], r: &mut [f32]) -> bool {
+        let n = l.len().min(BLOCK);
+        let alive = match &inst.kind {
+            InstrumentKind::Sample(s) => self.render_sample(s, sr, &mut l[..n], &mut r[..n]),
+            InstrumentKind::Analog(a) => self.render_analog(a, sr, &mut l[..n], &mut r[..n]),
+            InstrumentKind::Fm(f) => {
+                let ok = self.render_fm(f, sr, &mut l[..n]);
+                r[..n].copy_from_slice(&l[..n]);
+                ok
+            }
+            InstrumentKind::MidiOut(_) => {
+                l[..n].fill(0.0);
+                r[..n].fill(0.0);
+                !self.released && !self.killing
+            }
+            InstrumentKind::Empty => false,
+        };
+        if self.killing {
+            let step = 1.0 / (0.004 * sr);
+            for i in 0..n {
+                self.kill_level = (self.kill_level - step).max(0.0);
+                l[i] *= self.kill_level;
+                r[i] *= self.kill_level;
+            }
+            if self.kill_level <= 0.0 {
+                return false;
+            }
+        }
+        alive
+    }
+
+    fn render_sample(&mut self, s: &SampleInst, sr: f32, l: &mut [f32], r: &mut [f32]) -> bool {
+        let n = l.len();
+        let frames = s.data.frames();
+        if frames == 0 {
+            return false;
+        }
+        let mut env = [0.0f32; BLOCK];
+        let env_alive = self.amp.process(&s.env, sr, &mut env[..n]);
+        let ratio = s.data.rate as f64 / sr as f64
+            * (((self.pitch - s.base_note as f32) + s.finetune / 100.0) as f64 / 12.0).exp2();
+        let ch = s.data.channels.max(1) as usize;
+        let data = &s.data.data[..];
+        let (ls, le) = match s.loop_mode {
+            LoopMode::Off => (0usize, frames),
+            _ => {
+                let le = s.loop_end.clamp(1, frames);
+                let ls = s.loop_start.min(le.saturating_sub(1));
+                (ls, le)
+            }
+        };
+        let looping = s.loop_mode != LoopMode::Off && le > ls + 1;
+        let fetch = |i: isize, c: usize| -> f32 {
+            if i < 0 || i as usize >= frames {
+                0.0
+            } else {
+                data[i as usize * ch + c.min(ch - 1)]
+            }
+        };
+        let mut ended = false;
+        for i in 0..n {
+            if ended {
+                l[i] = 0.0;
+                r[i] = 0.0;
+                continue;
+            }
+            let ip = self.pos.floor() as isize;
+            let t = (self.pos - ip as f64) as f32;
+            let vl = hermite(
+                fetch(ip - 1, 0),
+                fetch(ip, 0),
+                fetch(ip + 1, 0),
+                fetch(ip + 2, 0),
+                t,
+            );
+            let vr = if ch > 1 {
+                hermite(
+                    fetch(ip - 1, 1),
+                    fetch(ip, 1),
+                    fetch(ip + 1, 1),
+                    fetch(ip + 2, 1),
+                    t,
+                )
+            } else {
+                vl
+            };
+            l[i] = vl * env[i];
+            r[i] = vr * env[i];
+            if self.backwards {
+                self.pos -= ratio;
+                if self.pos < ls as f64 {
+                    self.pos = 2.0 * ls as f64 - self.pos;
+                    self.backwards = false;
+                }
+            } else {
+                self.pos += ratio;
+                if looping && self.pos >= le as f64 {
+                    match s.loop_mode {
+                        LoopMode::PingPong => {
+                            self.pos = 2.0 * le as f64 - self.pos - 1.0;
+                            self.backwards = true;
+                        }
+                        _ => {
+                            let len = (le - ls) as f64;
+                            while self.pos >= le as f64 {
+                                self.pos -= len;
+                            }
+                        }
+                    }
+                } else if !looping && self.pos >= frames as f64 {
+                    ended = true;
+                }
+            }
+        }
+        env_alive && !ended
+    }
+
+    fn render_analog(&mut self, a: &Analog, sr: f32, l: &mut [f32], r: &mut [f32]) -> bool {
+        let n = l.len();
+        let mut env = [0.0f32; BLOCK];
+        let mut fenv = [0.0f32; BLOCK];
+        let alive = self.amp.process(&a.amp_env, sr, &mut env[..n]);
+        self.fenv.process(&a.filter_env, sr, &mut fenv[..n]);
+        let vel = 1.0 - a.vel_sens + a.vel_sens * self.velocity;
+        let drive = 1.0 + a.drive * 6.0;
+        let drive_norm = 1.0 / drive.tanh().max(0.1);
+        let nyq = sr * 0.45;
+
+        // Unison layout: symmetric detune offsets and constant-power pan positions.
+        let uni = (a.unison as usize).clamp(1, MAX_UNISON);
+        let stereo = uni > 1 && a.stereo_spread > 0.0;
+        let mut det = [0.0f32; MAX_UNISON];
+        let mut gl = [1.0f32; MAX_UNISON];
+        let mut gr = [1.0f32; MAX_UNISON];
+        if uni > 1 {
+            let norm = 1.0 / (uni as f32).sqrt();
+            for k in 0..uni {
+                let t = k as f32 / (uni - 1) as f32 * 2.0 - 1.0;
+                det[k] = t * a.unison_detune / 200.0;
+                let angle = (t * a.stereo_spread.clamp(0.0, 1.0) + 1.0) * FRAC_PI_4;
+                gl[k] = angle.cos() * SQRT_2 * norm;
+                gr[k] = angle.sin() * SQRT_2 * norm;
+            }
+        }
+
+        let phase_on = a.phaser > 0.0;
+        let mut i = 0;
+        while i < n {
+            let end = (i + SUB).min(n);
+            // phaser all-pass coefficients for this sub-block: quadrature sweeps, 250 Hz–3.5 kHz
+            let mut ap = [0.0f32; 2];
+            if phase_on {
+                for (c, coefficient) in ap.iter_mut().enumerate() {
+                    let s = ((self.phaser_phase + c as f32 * 0.25) * TAU).sin() * 0.5 + 0.5;
+                    let f = (250.0 * (s * 3.8).exp2()).min(nyq);
+                    let t = (PI * f / sr).tan();
+                    *coefficient = (t - 1.0) / (t + 1.0);
+                }
+                wrap(
+                    &mut self.phaser_phase,
+                    a.phaser_rate * (end - i) as f32 / sr,
+                );
+            }
+            // control-rate values for this sub-block
+            let lfo = (self.lfo_phase * TAU).sin();
+            wrap(&mut self.lfo_phase, a.lfo_rate * (end - i) as f32 / sr);
+            let pitch_env = a.pitch_env_amount * (-self.time / a.pitch_env_decay.max(0.001)).exp();
+            let pitch = self.pitch + pitch_env + lfo * a.lfo_pitch;
+            let p2 = pitch + a.osc2_semi + a.osc2_detune / 100.0 + a.osc2_env * fenv[i];
+            let mut dt1 = [0.0f32; MAX_UNISON];
+            let mut dt2 = [0.0f32; MAX_UNISON];
+            for k in 0..uni {
+                dt1[k] = (midi_to_hz(pitch + det[k]) / sr).min(0.49);
+                dt2[k] = (midi_to_hz(p2 + det[k]) / sr).min(0.49);
+            }
+            let dt_sub = dt1[0] * 0.5;
+            let pw = (a.pulse_width + lfo * a.lfo_pw).clamp(0.05, 0.95);
+            let modulation = a.filter_env_amount * fenv[i] + lfo * a.lfo_cutoff + self.cutoff_oct;
+            let oct = modulation + a.key_track * (self.pitch - 60.0) / 12.0;
+            let coef_at = |fc: f32, k: f32| {
+                let g = (PI * fc.clamp(20.0, nyq) / sr).tan();
+                let a1 = 1.0 / (1.0 + g * (g + k));
+                (a1, g * a1, g * g * a1, k)
+            };
+            let mut f2_gain = 0.0;
+            let (c_pre, c_main) = if a.filter == FilterType::Formant {
+                // modulation moves through the vowels (one octave = one vowel); resonance narrows
+                let (f1, f2) = formants(a.vowel + modulation);
+                let k = 0.5 - 0.4 * a.resonance.clamp(0.0, 1.0);
+                // pre-emphasis: oscillator harmonics fall with frequency, so lift the upper
+                // formant or the vowels that differ mainly in F2 (A, E, I) blur together
+                f2_gain = (f2 / 800.0).clamp(0.8, 3.0);
+                (coef_at(f1, k), coef_at(f2, k))
+            } else {
+                let fc = a.cutoff * oct.exp2();
+                let k_res = 2.0 - 1.98 * a.resonance.clamp(0.0, 1.0);
+                // first stage of the 24 dB mode stays near-Butterworth; resonance lives in stage 2
+                (coef_at(fc, std::f32::consts::SQRT_2), coef_at(fc, k_res))
+            };
+            for j in i..end {
+                let (mut xl, mut xr) = (0.0f32, 0.0f32);
+                for k in 0..uni {
+                    let o1 = osc(a.osc1, self.phase1[k], dt1[k], pw, &mut self.noise);
+                    let o2 = osc(a.osc2, self.phase2[k], dt2[k], pw, &mut self.noise);
+                    self.phase1[k] += dt1[k];
+                    let wrapped = self.phase1[k] >= 1.0;
+                    if wrapped {
+                        self.phase1[k] -= 1.0;
+                    }
+                    if a.sync && wrapped {
+                        // hard sync: restart osc2 in step with osc1's cycle
+                        self.phase2[k] = (self.phase1[k] * dt2[k] / dt1[k]).fract();
+                    } else {
+                        wrap(&mut self.phase2[k], dt2[k]);
+                    }
+                    let v = o1 * (1.0 - a.osc_mix) + o2 * a.osc_mix;
+                    xl += v * gl[k];
+                    xr += v * gr[k];
+                }
+                let sub = if self.phase_sub < 0.5 { 1.0 } else { -1.0 };
+                wrap(&mut self.phase_sub, dt_sub);
+                let mut common = sub * a.sub_level;
+                if a.noise_level > 0.0 {
+                    common += xorshift(&mut self.noise) * a.noise_level;
+                }
+                xl += common;
+                xr += common;
+                if a.drive > 0.0 {
+                    xl = (xl * drive).tanh() * drive_norm;
+                    xr = (xr * drive).tanh() * drive_norm;
+                }
+                let yl = filter_sample(&mut self.filt[0], a.filter, xl, c_pre, c_main, f2_gain);
+                let mut yl = yl;
+                let mut yr = if stereo {
+                    filter_sample(&mut self.filt[1], a.filter, xr, c_pre, c_main, f2_gain)
+                } else {
+                    yl
+                };
+                if phase_on {
+                    let d = a.phaser.min(1.0);
+                    for (c, y) in [&mut yl, &mut yr].into_iter().enumerate() {
+                        let mut x = *y + self.phaser_fb[c] * 0.45 * d;
+                        for z in self.phaser[c].iter_mut() {
+                            let o = ap[c] * x + *z;
+                            *z = x - ap[c] * o;
+                            x = o;
+                        }
+                        self.phaser_fb[c] = x;
+                        *y = *y * (1.0 - 0.5 * d) + x * 0.5 * d;
+                    }
+                }
+                let amp = env[j] * vel * 0.5;
+                l[j] = yl * amp;
+                r[j] = yr * amp;
+            }
+            self.time += (end - i) as f32 / sr;
+            i = end;
+        }
+        if self.filt.iter().flatten().flatten().any(|v| !v.is_finite())
+            || self.phaser.iter().flatten().any(|v| !v.is_finite())
+        {
+            self.filt = Default::default();
+            self.phaser = Default::default();
+            self.phaser_fb = [0.0; 2];
+        }
+        alive
+    }
+
+    fn render_fm(&mut self, f: &Fm, sr: f32, out: &mut [f32]) -> bool {
+        let n = out.len();
+        let mut envs = [[0.0f32; BLOCK]; 4];
+        let carriers = fm_carriers(f.algorithm);
+        let mut alive = false;
+        for (k, e) in envs.iter_mut().enumerate() {
+            let a = self.op_env[k].process(&f.ops[k].env, sr, &mut e[..n]);
+            if carriers.contains(&k) && a {
+                alive = true;
+            }
+        }
+        let base = midi_to_hz(self.pitch);
+        let mut inc = [0.0f32; 4];
+        let mut lvl = [0.0f32; 4];
+        for k in 0..4 {
+            let op = &f.ops[k];
+            inc[k] = (base * op.ratio * (op.detune / 1200.0).exp2() / sr).min(0.49);
+            lvl[k] = op.level * (1.0 - op.vel_sens + op.vel_sens * self.velocity);
+        }
+        let norm = 1.0 / (carriers.len() as f32).sqrt();
+        let fb_amt = f.feedback * PI;
+        for i in 0..n {
+            let ph = self.fm_phase;
+            let opv = |k: usize, m: f32| (ph[k] * TAU + m).sin() * lvl[k] * envs[k][i];
+            let fbm = fb_amt * (self.fb[0] + self.fb[1]) * 0.5;
+            let o0 = opv(0, fbm);
+            self.fb[1] = self.fb[0];
+            self.fb[0] = o0;
+            let m = FM_INDEX;
+            let y = match f.algorithm {
+                0 => {
+                    let o1 = opv(1, o0 * m);
+                    let o2 = opv(2, o1 * m);
+                    opv(3, o2 * m)
+                }
+                1 => {
+                    let o1 = opv(1, 0.0);
+                    let o2 = opv(2, (o0 + o1) * m);
+                    opv(3, o2 * m)
+                }
+                2 => {
+                    let o1 = opv(1, 0.0);
+                    let o2 = opv(2, o1 * m);
+                    opv(3, (o0 + o2) * m)
+                }
+                3 => {
+                    let o1 = opv(1, o0 * m);
+                    let o2 = opv(2, 0.0);
+                    opv(3, (o1 + o2) * m)
+                }
+                4 => {
+                    let o1 = opv(1, o0 * m);
+                    let o2 = opv(2, 0.0);
+                    o1 + opv(3, o2 * m)
+                }
+                5 => opv(1, o0 * m) + opv(2, o0 * m) + opv(3, o0 * m),
+                6 => opv(1, o0 * m) + opv(2, 0.0) + opv(3, 0.0),
+                _ => o0 + opv(1, 0.0) + opv(2, 0.0) + opv(3, 0.0),
+            };
+            out[i] = y * norm * 0.5;
+            for k in 0..4 {
+                wrap(&mut self.fm_phase[k], inc[k]);
+            }
+        }
+        alive
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::instrument::presets;
+
+    fn render_secs(inst: &Instrument, secs: f32) -> (f32, f32) {
+        let sr = 48000.0;
+        let mut v = Voice::default();
+        v.start(1, inst, 0, 60.0, 1.0, 1);
+        let mut l = [0.0; BLOCK];
+        let mut r = [0.0; BLOCK];
+        let mut peak = 0.0f32;
+        let mut sum = 0.0f32;
+        let blocks = (secs * sr / BLOCK as f32) as usize;
+        for _ in 0..blocks {
+            v.render(inst, sr, &mut l, &mut r);
+            for s in l {
+                assert!(s.is_finite());
+                peak = peak.max(s.abs());
+                sum += s * s;
+            }
+        }
+        (peak, (sum / (blocks * BLOCK) as f32).sqrt())
+    }
+
+    #[test]
+    fn all_fm_algorithms_bounded_and_audible() {
+        for alg in 0..8 {
+            let mut inst = presets::fm_bell();
+            if let InstrumentKind::Fm(f) = &mut inst.kind {
+                f.algorithm = alg;
+                f.feedback = 0.8;
+            }
+            let (peak, rms) = render_secs(&inst, 0.3);
+            assert!(peak < 2.0, "alg {alg} peak {peak}");
+            assert!(rms > 0.001, "alg {alg} silent");
+        }
+    }
+
+    /// Brightness = RMS of first difference / RMS (rises with high-frequency content).
+    fn brightness(inst: &Instrument, vel: f32, from: f32, len: f32) -> f32 {
+        let sr = 48000.0;
+        let mut v = Voice::default();
+        v.start(1, inst, 0, 60.0, vel, 1);
+        let (mut l, mut r) = ([0.0; BLOCK], [0.0; BLOCK]);
+        let (mut e, mut d, mut prev) = (0.0f32, 0.0f32, 0.0f32);
+        let start = (from * sr) as usize / BLOCK;
+        let end = ((from + len) * sr) as usize / BLOCK;
+        for b in 0..end {
+            v.render(inst, sr, &mut l, &mut r);
+            if b >= start {
+                for s in l {
+                    e += s * s;
+                    d += (s - prev) * (s - prev);
+                    prev = s;
+                }
+            } else {
+                prev = l[BLOCK - 1];
+            }
+        }
+        (d / e.max(1e-12)).sqrt()
+    }
+
+    #[test]
+    fn dx_piano_brightness_follows_velocity_and_decays() {
+        let p = presets::dx_piano();
+        let soft = brightness(&p, 0.3, 0.0, 0.05);
+        let hard = brightness(&p, 1.0, 0.0, 0.05);
+        let late = brightness(&p, 1.0, 1.0, 0.2);
+        println!("dx piano brightness: soft {soft:.3} hard {hard:.3} hard@1s {late:.3}");
+        assert!(
+            hard > soft * 1.3,
+            "velocity should brighten: {soft} vs {hard}"
+        );
+        assert!(
+            late < hard * 0.6,
+            "tone should mellow as it rings: {hard} vs {late}"
+        );
+    }
+
+    /// The formant filter must actually change timbre between vowels: "I" (F2 ≈ 2.3 kHz) is
+    /// much brighter than "O" (F2 ≈ 840 Hz) on the same note.
+    #[test]
+    fn formant_vowels_differ() {
+        let brightness_at = |vowel: f32| {
+            let mut inst = crate::instrument::factory::robot_voice();
+            if let InstrumentKind::Analog(a) = &mut inst.kind {
+                a.vowel = vowel;
+            }
+            let mut v = Voice::default();
+            v.start(1, &inst, 0, 48.0, 0.8, 1);
+            let (mut l, mut r) = ([0.0; BLOCK], [0.0; BLOCK]);
+            let (mut diff, mut energy, mut prev) = (0.0f32, 0.0f32, 0.0f32);
+            for _ in 0..200 {
+                v.render(&inst, 48000.0, &mut l, &mut r);
+                for &x in &l {
+                    diff += (x - prev) * (x - prev);
+                    energy += x * x;
+                    prev = x;
+                }
+            }
+            assert!(energy > 1.0, "vowel {vowel} is silent");
+            diff / energy
+        };
+        let (i, o) = (brightness_at(2.0), brightness_at(3.0));
+        println!("brightness I {i:.4} O {o:.4}");
+        assert!(i > o * 2.0, "I {i} should be much brighter than O {o}");
+    }
+}

@@ -1,0 +1,117 @@
+//! Trackking — a terminal music tracker in the spirit of Impulse Tracker.
+
+mod app;
+mod audio;
+mod engine;
+mod export;
+mod instrument;
+mod midi;
+mod song;
+mod ui;
+
+use std::path::PathBuf;
+use std::sync::Arc;
+use std::time::Duration;
+
+use anyhow::{Context, Result, bail};
+use clap::Parser;
+use ratatui::crossterm::event::{
+    self, Event, KeyboardEnhancementFlags, PopKeyboardEnhancementFlags,
+    PushKeyboardEnhancementFlags,
+};
+use ratatui::crossterm::execute;
+use ratatui::crossterm::terminal::supports_keyboard_enhancement;
+
+#[derive(Parser, Debug)]
+#[command(
+    version,
+    about = "Terminal music tracker with sample, analog and FM instruments"
+)]
+struct Cli {
+    /// Song file (.tkk) to open
+    file: Option<PathBuf>,
+    /// Render the song to a WAV or FLAC file without starting the UI
+    #[arg(long, value_name = "OUT")]
+    render: Option<PathBuf>,
+    /// Sample rate for --render
+    #[arg(long, default_value_t = 48000)]
+    rate: u32,
+    /// Bit depth for --render (16, 24; WAV also 32 = float)
+    #[arg(long, default_value_t = 24)]
+    bits: u16,
+}
+
+fn main() -> Result<()> {
+    let cli = Cli::parse();
+
+    let (song, path) = match &cli.file {
+        Some(p) if p.exists() => (
+            song::io::load(p).with_context(|| format!("loading {}", p.display()))?,
+            Some(p.clone()),
+        ),
+        Some(p) if cli.render.is_some() => bail!("{} not found", p.display()),
+        Some(p) => (song::Song::new(), Some(p.clone())),
+        None => (song::Song::new(), None),
+    };
+
+    if let Some(out) = &cli.render {
+        let format = export::Format::from_path(out).context("output must end in .wav or .flac")?;
+        if !matches!(cli.bits, 16 | 24 | 32) || (cli.bits == 32 && format == export::Format::Flac) {
+            bail!("unsupported bit depth {} for {:?}", cli.bits, format);
+        }
+        let opts = export::ExportOptions {
+            path: out.clone(),
+            format,
+            bits: cli.bits,
+            sample_rate: cli.rate,
+            max_tail: 10.0,
+        };
+        let progress = export::Progress::default();
+        let secs = export::export(Arc::new(song), &opts, &progress)?;
+        println!("rendered {:.2}s to {}", secs, out.display());
+        return Ok(());
+    }
+
+    run_tui(song, path)
+}
+
+fn run_tui(song: song::Song, path: Option<PathBuf>) -> Result<()> {
+    let mut app = app::build(song, path);
+    let mut terminal = ratatui::try_init().context("initialising terminal")?;
+    let enhanced = supports_keyboard_enhancement().unwrap_or(false);
+    if enhanced {
+        let _ = execute!(
+            std::io::stdout(),
+            PushKeyboardEnhancementFlags(
+                KeyboardEnhancementFlags::DISAMBIGUATE_ESCAPE_CODES
+                    | KeyboardEnhancementFlags::REPORT_EVENT_TYPES
+            )
+        );
+        app.key_release = true;
+    }
+
+    let result = (|| -> Result<()> {
+        while !app.quit {
+            app.tick();
+            terminal.draw(|f| ui::draw(f, &mut app))?;
+            if event::poll(Duration::from_millis(16))? {
+                // drain all pending events before redrawing
+                loop {
+                    if let Event::Key(k) = event::read()? {
+                        app.on_key(k);
+                    }
+                    if app.quit || !event::poll(Duration::ZERO)? {
+                        break;
+                    }
+                }
+            }
+        }
+        Ok(())
+    })();
+
+    if enhanced {
+        let _ = execute!(std::io::stdout(), PopKeyboardEnhancementFlags);
+    }
+    ratatui::restore();
+    result
+}

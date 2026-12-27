@@ -1,0 +1,86 @@
+# Trackking
+
+A terminal music tracker in the spirit of Impulse Tracker, in a neon **Miami Night** colour scheme.
+
+- **Instruments**: samples (WAV/FLAC/OGG/MP3/AIFF, loops, AHDSR envelope), a 2-oscillator **analog** synth
+  (PolyBLEP saw/square/tri/sine/noise, up to 7-voice unison with stereo spread, hard sync, sub-osc,
+  drive, 12/24 dB state-variable LP/HP/BP filter or a vowel-morphing formant filter, with envelope, pitch envelope, LFO, built-in stereo
+  phaser), a **4-operator FM** synth (8 algorithms, feedback, per-operator ADSR), and **MIDI Out**
+  instruments that drive external gear. Every instrument has delay and reverb sends.
+  Amp envelopes have an optional hold stage (AHDSR) for self-gating sounds such as gated snares.
+- **Presets**: `Ctrl-B` opens the preset picker for the current instrument slot. It holds 120+
+  factory sounds: 80s keys, basses, leads, pads and strings, brass and winds, bells, drums,
+  808/909-style rhythm-composer kits, rave and techno sounds, electro and vocoder-style robot
+  voices, effects. Moving through the list
+  auditions each preset in place: play notes to hear it, Enter keeps it, Esc puts the old one back.
+  `Ctrl-W` saves the current instrument as a user preset (`.tki` files in
+  `~/Library/Application Support/trackking/presets` on macOS, `~/.config/trackking/presets` on
+  Linux, or `$TRACKKING_PRESETS`). New songs start with one simple synth.
+- **Effects**: song-wide tempo-synced ping-pong delay and reverb (set in the order list screen, F11).
+- **MIDI**: play and record from MIDI keyboards; virtual ports `trackking in` / `trackking out` on
+  macOS and Linux.
+- **Audio**: low-latency output through CoreAudio (macOS) or ALSA (Linux; works with PipeWire
+  through its ALSA layer). Optional `--features jack` or `--features pipewire` for native backends.
+- **Export**: WAV (16/24-bit, 32-bit float) and FLAC (16/24-bit), from the UI (`Ctrl-E`) or headless.
+- IT-style effects: `A B C D E F G H J M O Q T V X` and `SCx SDx SEx S8x`, plus `Zxx` filter cutoff (Z00–Z80, Z40 neutral) for acid sweeps; on a formant filter each
+  Z10 step moves one vowel (with the instrument's vowel at A: Z40 A, Z50 E, Z60 I, Z70 O, Z80 U).
+
+## Build & run
+
+```sh
+cargo run --release -- examples/biscaynenights.tkk  # 80s TV crime-drama score: gated drums, bending lead (F5 to play)
+cargo run --release -- examples/cinematic1986.tkk   # 1986 blockbuster: DX piano, gated drums, guitar-synth anthem
+cargo run --release -- examples/warehouse303.tkk    # acid techno: 909s, Zxx filter sweeps, hoover drop
+cargo run --release -- examples/neonrain.tkk        # slow polysynth brass and sweeping pads, film-score style
+cargo run --release -- examples/magneticshore.tkk   # French electronic: phased strings, rhythm box, sequencer
+cargo run --release -- examples/gridcity.tkk        # robotic electro-pop: vocoder choir, talking robot voice
+cargo run --release -- mysong.tkk             # open or create a song
+cargo run --release -- song.tkk --render out.flac --rate 48000 --bits 24   # headless export
+```
+
+Linux needs the ALSA headers: `sudo apt install libasound2-dev pkg-config` (Debian/Ubuntu) or
+`sudo dnf install alsa-lib-devel` (Fedora).
+
+A truecolor terminal (iTerm2, WezTerm, kitty, Ghostty, most Linux terminals) shows the theme
+best; others get the nearest 256-colour approximation. In kitty, WezTerm and Ghostty, key-release
+events give exact note lengths when you preview notes; other terminals auto-release after 0.7 s.
+On macOS, turn on "Use Option as Meta key" to get the Alt shortcuts.
+
+## Keys
+
+| Key | Action |
+|---|---|
+| F1 / F2 / F3 / F4 (F11) / F12 | Help · Pattern · Instruments · Order list & song · Setup |
+| F5 / F6 / F7 / F8 | Play song · Play pattern · Play from cursor · Stop |
+| Ctrl-P / Ctrl-L | Play/stop song · Loop pattern |
+| `Z S X D C V G B H N J M , L` | Notes, lower octave |
+| `Q 2 W 3 E R 5 T 6 Y 7 U I 9 O 0 P` | Notes, upper octave |
+| `1` / `` ` `` / `.` | Note cut · Note off · Clear field |
+| `*` `/` · `<` `>` · `+` `-` | Octave · Instrument · Pattern |
+| Space | Toggle edit mode |
+| Shift+arrows, Ctrl-C/X/V | Select, copy, cut, paste |
+| Alt-Q / Alt-A | Transpose selection ±1 semitone (Shift = octave) |
+| Ctrl-Z / Ctrl-Y | Undo / Redo |
+| Ctrl-S / F10 / Ctrl-O / Ctrl-E | Save · Save as · Open · Export |
+| Ctrl-B / Ctrl-W | Preset picker · Save instrument as user preset |
+
+Press F1 in the app for the full list.
+
+## Song format
+
+`.tkk` files are zstd-compressed [RON](https://github.com/ron-rs/ron) text. Samples are embedded,
+so a song file stands alone.
+
+## Layout
+
+```
+src/
+  engine/      sequencer (ticks, rows, effects), voice DSP, delay/reverb, mixer — no allocation in render
+  instrument/  sample / analog / FM / MIDI-out definitions, ADSR, factory presets, user preset
+               library, editor parameter table
+  song/        data model, .tkk I/O (+ test-only generators for the example songs)
+  audio.rs     cpal output stream
+  midi.rs      midir input/output + virtual ports
+  export.rs    offline render → WAV / FLAC (shares the engine with playback)
+  ui/          ratatui screens + Miami Night theme
+```

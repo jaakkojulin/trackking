@@ -1,0 +1,129 @@
+//! Helpers shared by the example-song generators (test-only), and a check for notes left hanging.
+
+use super::*;
+
+/// Note value from a pitch class (0 = C) and octave.
+pub(super) fn n(pc: u8, oct: u8) -> u8 {
+    oct * 12 + pc + 1
+}
+
+fn fx(c: u8) -> u8 {
+    c - b'A' + 1
+}
+
+pub(super) fn put(p: &mut Pattern, row: usize, ch: usize, note: u8, inst: u8, vol: u8) {
+    if let Some(c) = p.cell_mut(row, ch) {
+        c.note = note;
+        c.instrument = inst;
+        c.volume = vol;
+    }
+}
+
+/// Cut the note on `ch` `rows` rows after `row` (if that cell is free). Use this for gates
+/// longer than a row: SCx only cuts within the current row (x below the speed).
+pub(super) fn gate(p: &mut Pattern, row: usize, ch: usize, rows: usize) {
+    let r = row + rows;
+    if r < p.rows && p.cell(r, ch).note == NOTE_NONE {
+        put(p, r, ch, NOTE_CUT, 0, VOL_NONE);
+    }
+}
+
+pub(super) fn put_fx(p: &mut Pattern, row: usize, ch: usize, effect: u8, param: u8) {
+    if let Some(c) = p.cell_mut(row, ch) {
+        c.effect = fx(effect);
+        c.param = param;
+    }
+}
+
+/// Does this instrument keep sounding while a note is held?
+fn sustains(inst: &crate::instrument::Instrument) -> bool {
+    use crate::instrument::{InstrumentKind, fm_carriers};
+    match &inst.kind {
+        InstrumentKind::Analog(a) => a.amp_env.sustain > 0.01,
+        InstrumentKind::Fm(f) => fm_carriers(f.algorithm)
+            .iter()
+            .any(|&k| f.ops[k].env.sustain > 0.01),
+        InstrumentKind::Sample(_) | InstrumentKind::MidiOut(_) => true,
+        InstrumentKind::Empty => false,
+    }
+}
+
+/// Notes that keep sustaining through a whole pattern in which their channel plays nothing:
+/// a part that dropped out of the arrangement without being released.
+/// Returns "order N, channel C: instrument I held since order M".
+pub(super) fn notes_left_hanging(s: &Song) -> Vec<String> {
+    let mut held: Vec<Option<(u8, usize)>> = vec![None; s.channels];
+    let mut last_inst = vec![0u8; s.channels];
+    let mut out = Vec::new();
+    for (o, &pat) in s.orders.iter().enumerate() {
+        if pat == ORDER_END {
+            break;
+        }
+        let Some(p) = s.patterns.get(pat as usize) else {
+            continue;
+        };
+        for (ch, slot) in held.iter_mut().enumerate() {
+            let mut any = false;
+            for row in 0..p.rows {
+                let c = p.cell(row, ch);
+                if c.instrument != 0 {
+                    last_inst[ch] = c.instrument;
+                }
+                // SCx only cuts when x falls inside the row (below the speed)
+                let cut = c.effect == fx(b'S') && c.param >> 4 == 0xC && (c.param & 0x0F) < s.speed;
+                if (1..=NOTE_MAX).contains(&c.note) {
+                    any = true;
+                    *slot = (!cut).then_some((last_inst[ch], o));
+                } else if c.note > NOTE_MAX {
+                    any = true;
+                    *slot = None;
+                }
+            }
+            if !any
+                && let Some((inst, since)) = *slot
+                && s.instrument(inst).is_some_and(sustains)
+            {
+                out.push(format!(
+                    "order {o}, channel {}: instrument {inst} held since order {since}",
+                    ch + 1
+                ));
+            }
+        }
+    }
+    out
+}
+
+/// Note-off at row 0 for every channel that plays nothing in a pattern, so parts that drop
+/// out of the arrangement stop instead of droning on.
+pub(super) fn release_idle_channels(s: &mut Song) {
+    for p in &mut s.patterns {
+        for ch in 0..p.channels {
+            let idle = (0..p.rows).all(|r| p.cell(r, ch).note == NOTE_NONE);
+            if idle && let Some(c) = p.cell_mut(0, ch) {
+                c.note = NOTE_OFF;
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod hanging_tests {
+    #[test]
+    fn no_notes_left_hanging_in_examples() {
+        let songs = [
+            ("biscaynenights", super::super::demo_miami::demo_song()),
+            ("cinematic1986", super::super::demo1986::demo_song()),
+            ("warehouse303", super::super::demo_techno::demo_song()),
+            ("neonrain", super::super::demo_vangelis::demo_song()),
+            ("magneticshore", super::super::demo_jarre::demo_song()),
+            ("gridcity", super::super::demo_electro::demo_song()),
+        ];
+        let mut all = Vec::new();
+        for (name, s) in &songs {
+            for h in super::notes_left_hanging(s) {
+                all.push(format!("{name}: {h}"));
+            }
+        }
+        assert!(all.is_empty(), "{}", all.join("\n"));
+    }
+}

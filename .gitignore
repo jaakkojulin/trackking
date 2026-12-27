@@ -1,0 +1,8 @@
+target/
+*.tkk.tmp
+.DS_Store
+.claude/
+
+# rendered audio (exports, listening copies) — not source
+*.wav
+*.flac

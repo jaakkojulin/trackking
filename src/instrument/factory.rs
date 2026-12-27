@@ -1,0 +1,2250 @@
+//! Factory preset library: 80s-inspired keys, basses, leads, pads, brass & winds, bells,
+//! drums, percussion and effects. Presets are built on demand, so this costs nothing until the
+//! picker opens.
+
+use super::presets::*;
+use super::*;
+
+pub const CATEGORIES: [&str; 13] = [
+    "Keys",
+    "Bass",
+    "Leads",
+    "Pads & Strings",
+    "Brass & Winds",
+    "Bells & Mallets",
+    "Drums",
+    "Percussion",
+    "Rhythm Composer",
+    "Techno & Rave",
+    "Electro",
+    "Hits & FX",
+    "Init",
+];
+
+pub struct Preset {
+    pub category: &'static str,
+    pub instrument: Instrument,
+}
+
+pub fn ana(name: &str, volume: f32, a: Analog) -> Instrument {
+    Instrument {
+        volume,
+        ..Instrument::new(name, InstrumentKind::Analog(a))
+    }
+}
+
+pub fn drum(name: &str, volume: f32, a: Analog) -> Instrument {
+    Instrument {
+        volume,
+        nna: Nna::Cut,
+        ..Instrument::new(name, InstrumentKind::Analog(a))
+    }
+}
+
+/// FM operator: ratio, detune (cents), level, (attack, decay, sustain, release), velocity.
+pub fn op(
+    ratio: f32,
+    detune: f32,
+    level: f32,
+    (a, d, s, r): (f32, f32, f32, f32),
+    vel_sens: f32,
+) -> FmOp {
+    FmOp {
+        ratio,
+        detune,
+        level,
+        env: Adsr::new(a, d, s, r),
+        vel_sens,
+    }
+}
+
+pub fn fm(name: &str, volume: f32, algorithm: u8, feedback: f32, ops: [FmOp; 4]) -> Instrument {
+    Instrument {
+        volume,
+        ..Instrument::new(
+            name,
+            InstrumentKind::Fm(Fm {
+                algorithm,
+                feedback,
+                ops,
+            }),
+        )
+    }
+}
+
+/// Analog voice with no filter movement and a plain envelope: the base for most presets.
+pub fn base(osc1: Wave, osc2: Wave) -> Analog {
+    Analog {
+        osc1,
+        osc2,
+        osc2_detune: 0.0,
+        filter_env_amount: 0.0,
+        resonance: 0.1,
+        ..Analog::default()
+    }
+}
+
+// ------------------------------------------------------------------------------------- keys
+
+pub fn fm_grand() -> Instrument {
+    fm(
+        "FM Grand",
+        0.7,
+        1,
+        0.2,
+        [
+            op(1.0, 0.0, 0.35, (0.001, 0.9, 0.05, 0.3), 0.8),
+            op(3.0, 2.0, 0.18, (0.001, 0.4, 0.0, 0.2), 0.9),
+            op(1.0, -3.0, 0.4, (0.001, 1.4, 0.1, 0.4), 0.7),
+            op(1.0, 3.0, 0.85, (0.001, 3.5, 0.0, 0.5), 0.4),
+        ],
+    )
+}
+
+pub fn club_piano() -> Instrument {
+    fm(
+        "Club Piano",
+        0.65,
+        4,
+        0.25,
+        [
+            op(1.0, 0.0, 0.55, (0.001, 0.35, 0.1, 0.2), 0.8),
+            op(1.0, -4.0, 0.8, (0.001, 1.8, 0.15, 0.3), 0.4),
+            op(3.0, 0.0, 0.3, (0.001, 0.25, 0.0, 0.2), 0.9),
+            op(2.0, 4.0, 0.45, (0.001, 1.2, 0.1, 0.3), 0.5),
+        ],
+    )
+}
+
+pub fn tine_piano() -> Instrument {
+    fm(
+        "Tine Piano",
+        0.75,
+        4,
+        0.05,
+        [
+            op(1.0, 0.0, 0.42, (0.001, 1.0, 0.05, 0.4), 0.9),
+            op(1.0, 0.0, 0.8, (0.001, 2.8, 0.2, 0.6), 0.4),
+            op(11.0, 0.0, 0.2, (0.001, 0.12, 0.0, 0.1), 0.9),
+            op(1.0, 6.0, 0.3, (0.001, 0.5, 0.0, 0.3), 0.6),
+        ],
+    )
+}
+
+pub fn clav() -> Instrument {
+    ana(
+        "Funky Clav",
+        0.55,
+        Analog {
+            osc1: Wave::Square,
+            osc2: Wave::Saw,
+            osc2_semi: 12.0,
+            osc_mix: 0.3,
+            pulse_width: 0.22,
+            cutoff: 900.0,
+            resonance: 0.5,
+            filter_env_amount: 3.2,
+            filter_env: Adsr::new(0.0005, 0.12, 0.15, 0.05),
+            amp_env: Adsr::new(0.0005, 0.7, 0.0, 0.05),
+            vel_sens: 0.8,
+            ..base(Wave::Square, Wave::Saw)
+        },
+    )
+}
+
+pub fn drawbar_organ() -> Instrument {
+    fm(
+        "Drawbar Organ",
+        0.45,
+        7,
+        0.0,
+        [
+            op(0.5, 0.0, 0.6, (0.003, 0.1, 1.0, 0.04), 0.0),
+            op(1.0, 1.0, 0.75, (0.003, 0.1, 1.0, 0.04), 0.0),
+            op(2.0, -1.0, 0.45, (0.003, 0.1, 1.0, 0.04), 0.0),
+            op(3.0, 0.0, 0.35, (0.003, 0.08, 0.7, 0.04), 0.0),
+        ],
+    )
+}
+
+pub fn synth_pluck() -> Instrument {
+    ana(
+        "Poly Pluck",
+        0.5,
+        Analog {
+            osc2_detune: 9.0,
+            osc_mix: 0.5,
+            filter: FilterType::LowPass24,
+            cutoff: 380.0,
+            resonance: 0.3,
+            filter_env_amount: 4.2,
+            filter_env: Adsr::new(0.0005, 0.25, 0.0, 0.2),
+            amp_env: Adsr::new(0.0005, 0.6, 0.0, 0.25),
+            unison: 2,
+            unison_detune: 10.0,
+            stereo_spread: 0.6,
+            vel_sens: 0.6,
+            ..base(Wave::Saw, Wave::Square)
+        },
+    )
+}
+
+pub fn fm_harpsichord() -> Instrument {
+    fm(
+        "FM Harpsichord",
+        0.55,
+        4,
+        0.3,
+        [
+            op(5.0, 0.0, 0.45, (0.0005, 0.35, 0.0, 0.1), 0.5),
+            op(1.0, 0.0, 0.75, (0.0005, 1.6, 0.0, 0.15), 0.3),
+            op(1.0, 0.0, 0.3, (0.0005, 0.6, 0.0, 0.1), 0.5),
+            op(2.0, 5.0, 0.4, (0.0005, 1.2, 0.0, 0.15), 0.3),
+        ],
+    )
+}
+
+// ------------------------------------------------------------------------------------- bass
+
+pub fn lately_bass() -> Instrument {
+    fm(
+        "Lately Bass",
+        0.75,
+        4,
+        0.6,
+        [
+            op(1.0, 0.0, 0.5, (0.001, 0.4, 0.2, 0.08), 0.8),
+            op(1.0, 0.0, 0.85, (0.001, 1.4, 0.55, 0.08), 0.3),
+            op(2.0, 0.0, 0.22, (0.001, 0.18, 0.0, 0.08), 0.9),
+            op(1.0, 0.0, 0.45, (0.001, 0.9, 0.3, 0.08), 0.3),
+        ],
+    )
+}
+
+pub fn solid_bass() -> Instrument {
+    fm(
+        "Solid Bass",
+        0.75,
+        2,
+        0.45,
+        [
+            op(1.0, 0.0, 0.4, (0.001, 0.5, 0.25, 0.1), 0.6),
+            op(0.5, 0.0, 0.3, (0.001, 0.15, 0.0, 0.1), 0.9),
+            op(1.0, 0.0, 0.25, (0.001, 0.3, 0.1, 0.1), 0.6),
+            op(0.5, 0.0, 0.95, (0.001, 1.2, 0.6, 0.08), 0.3),
+        ],
+    )
+}
+
+pub fn ladder_bass() -> Instrument {
+    ana(
+        "Ladder Bass",
+        0.75,
+        Analog {
+            osc2_semi: -12.0,
+            osc2_detune: 5.0,
+            osc_mix: 0.45,
+            sub_level: 0.3,
+            drive: 0.45,
+            filter: FilterType::LowPass24,
+            cutoff: 170.0,
+            resonance: 0.4,
+            filter_env_amount: 3.8,
+            key_track: 0.3,
+            filter_env: Adsr::new(0.001, 0.35, 0.25, 0.1),
+            amp_env: Adsr::new(0.002, 0.5, 0.8, 0.08),
+            ..base(Wave::Saw, Wave::Saw)
+        },
+    )
+}
+
+pub fn pulse_bass() -> Instrument {
+    ana(
+        "Pulse Bass",
+        0.7,
+        Analog {
+            pulse_width: 0.38,
+            osc_mix: 0.0,
+            sub_level: 0.5,
+            filter: FilterType::LowPass24,
+            cutoff: 280.0,
+            resonance: 0.55,
+            filter_env_amount: 3.0,
+            filter_env: Adsr::new(0.001, 0.2, 0.1, 0.08),
+            amp_env: Adsr::new(0.001, 0.3, 0.7, 0.06),
+            ..base(Wave::Square, Wave::Square)
+        },
+    )
+}
+
+pub fn octave_bass() -> Instrument {
+    ana(
+        "Disco Octave",
+        0.6,
+        Analog {
+            osc2_semi: 12.0,
+            osc2_detune: 4.0,
+            osc_mix: 0.35,
+            cutoff: 600.0,
+            resonance: 0.25,
+            filter_env_amount: 2.2,
+            filter_env: Adsr::new(0.001, 0.15, 0.35, 0.08),
+            amp_env: Adsr::new(0.001, 0.25, 0.6, 0.06),
+            ..base(Wave::Saw, Wave::Saw)
+        },
+    )
+}
+
+pub fn slap_bass() -> Instrument {
+    fm(
+        "FM Slap",
+        0.7,
+        4,
+        0.3,
+        [
+            op(3.0, 0.0, 0.55, (0.0005, 0.08, 0.0, 0.05), 0.9),
+            op(1.0, 0.0, 0.8, (0.0005, 0.9, 0.3, 0.08), 0.4),
+            op(1.0, 0.0, 0.3, (0.0005, 0.25, 0.05, 0.08), 0.7),
+            op(0.5, 0.0, 0.6, (0.0005, 1.0, 0.4, 0.08), 0.3),
+        ],
+    )
+}
+
+// ------------------------------------------------------------------------------------ leads
+
+pub fn sync_lead() -> Instrument {
+    ana(
+        "Sync Lead",
+        0.45,
+        Analog {
+            osc2_semi: 7.0,
+            osc_mix: 0.8,
+            sync: true,
+            osc2_env: 24.0,
+            cutoff: 4500.0,
+            resonance: 0.15,
+            filter_env: Adsr::new(0.002, 0.6, 0.2, 0.3),
+            amp_env: Adsr::new(0.005, 0.3, 0.85, 0.2),
+            lfo_rate: 5.5,
+            lfo_pitch: 0.08,
+            ..base(Wave::Saw, Wave::Saw)
+        },
+    )
+}
+
+pub fn square_lead() -> Instrument {
+    ana(
+        "Square Lead",
+        0.45,
+        Analog {
+            osc2_detune: 6.0,
+            osc_mix: 0.25,
+            cutoff: 2200.0,
+            resonance: 0.2,
+            filter_env_amount: 1.5,
+            filter_env: Adsr::new(0.005, 0.3, 0.5, 0.2),
+            amp_env: Adsr::new(0.004, 0.2, 0.8, 0.12),
+            lfo_rate: 5.0,
+            lfo_pitch: 0.06,
+            ..base(Wave::Square, Wave::Saw)
+        },
+    )
+}
+
+pub fn whistle_lead() -> Instrument {
+    ana(
+        "Whistle Lead",
+        0.5,
+        Analog {
+            noise_level: 0.04,
+            filter: FilterType::LowPass,
+            cutoff: 3000.0,
+            amp_env: Adsr::new(0.03, 0.2, 0.9, 0.15),
+            lfo_rate: 5.5,
+            lfo_pitch: 0.22,
+            vel_sens: 0.3,
+            ..base(Wave::Sine, Wave::Sine)
+        },
+    )
+}
+
+pub fn supersaw_lead() -> Instrument {
+    ana(
+        "Supersaw",
+        0.4,
+        Analog {
+            osc2_semi: 12.0,
+            osc_mix: 0.3,
+            cutoff: 5000.0,
+            resonance: 0.1,
+            filter_env_amount: 0.8,
+            amp_env: Adsr::new(0.005, 0.3, 0.85, 0.3),
+            unison: 7,
+            unison_detune: 32.0,
+            stereo_spread: 0.9,
+            ..base(Wave::Saw, Wave::Saw)
+        },
+    )
+}
+
+pub fn fifth_lead() -> Instrument {
+    ana(
+        "Fifth Lead",
+        0.42,
+        Analog {
+            osc2_semi: 7.0,
+            osc2_detune: 3.0,
+            osc_mix: 0.45,
+            cutoff: 2500.0,
+            resonance: 0.25,
+            filter_env_amount: 1.2,
+            filter_env: Adsr::new(0.005, 0.4, 0.5, 0.2),
+            amp_env: Adsr::new(0.005, 0.2, 0.85, 0.2),
+            lfo_rate: 5.2,
+            lfo_pitch: 0.05,
+            ..base(Wave::Saw, Wave::Saw)
+        },
+    )
+}
+
+// --------------------------------------------------------------------------- pads & strings
+
+pub fn juno_pad() -> Instrument {
+    ana(
+        "Chorus Pad",
+        0.4,
+        Analog {
+            pulse_width: 0.45,
+            osc_mix: 0.4,
+            cutoff: 1800.0,
+            resonance: 0.15,
+            filter_env_amount: 0.5,
+            filter_env: Adsr::new(0.6, 1.0, 0.7, 1.5),
+            amp_env: Adsr::new(0.5, 1.0, 0.9, 1.5),
+            lfo_rate: 0.6,
+            lfo_pw: 0.2,
+            unison: 3,
+            unison_detune: 12.0,
+            stereo_spread: 0.9,
+            vel_sens: 0.2,
+            ..base(Wave::Saw, Wave::Square)
+        },
+    )
+}
+
+pub fn string_ensemble() -> Instrument {
+    ana(
+        "String Ensemble",
+        0.4,
+        Analog {
+            osc2_semi: 12.0,
+            osc_mix: 0.35,
+            cutoff: 3500.0,
+            resonance: 0.05,
+            amp_env: Adsr::new(0.3, 1.0, 0.9, 1.2),
+            lfo_rate: 6.0,
+            lfo_pitch: 0.08,
+            unison: 4,
+            unison_detune: 20.0,
+            stereo_spread: 1.0,
+            vel_sens: 0.2,
+            ..base(Wave::Saw, Wave::Saw)
+        },
+    )
+}
+
+pub fn warm_pad() -> Instrument {
+    ana(
+        "Warm Pad",
+        0.45,
+        Analog {
+            osc2_detune: 8.0,
+            filter: FilterType::LowPass24,
+            cutoff: 700.0,
+            resonance: 0.2,
+            filter_env_amount: 1.6,
+            filter_env: Adsr::new(1.2, 1.5, 0.5, 1.8),
+            amp_env: Adsr::new(0.8, 1.0, 0.85, 1.8),
+            unison: 2,
+            unison_detune: 6.0,
+            stereo_spread: 0.7,
+            vel_sens: 0.2,
+            ..base(Wave::Saw, Wave::Saw)
+        },
+    )
+}
+
+pub fn glass_pad() -> Instrument {
+    fm(
+        "Glass Pad",
+        0.5,
+        4,
+        0.0,
+        [
+            op(3.0, 0.0, 0.25, (1.0, 2.0, 0.6, 1.5), 0.3),
+            op(1.0, -4.0, 0.7, (0.9, 2.0, 0.85, 2.0), 0.2),
+            op(7.0, 0.0, 0.12, (0.6, 1.5, 0.5, 1.5), 0.3),
+            op(2.0, 4.0, 0.4, (0.6, 2.0, 0.7, 2.0), 0.2),
+        ],
+    )
+}
+
+pub fn synth_choir() -> Instrument {
+    ana(
+        "Synth Choir",
+        0.6,
+        Analog {
+            osc_mix: 0.5,
+            osc2_detune: 5.0,
+            noise_level: 0.03,
+            filter: FilterType::BandPass,
+            cutoff: 900.0,
+            resonance: 0.5,
+            amp_env: Adsr::new(0.7, 1.0, 0.9, 1.5),
+            lfo_rate: 5.0,
+            lfo_pitch: 0.07,
+            unison: 3,
+            unison_detune: 15.0,
+            stereo_spread: 0.8,
+            vel_sens: 0.2,
+            ..base(Wave::Saw, Wave::Saw)
+        },
+    )
+}
+
+pub fn sweep_pad() -> Instrument {
+    ana(
+        "Sweep Pad",
+        0.42,
+        Analog {
+            osc2_detune: 10.0,
+            filter: FilterType::LowPass24,
+            cutoff: 350.0,
+            resonance: 0.6,
+            lfo_rate: 0.08,
+            lfo_cutoff: 2.2,
+            amp_env: Adsr::new(1.0, 1.0, 0.9, 2.0),
+            unison: 2,
+            unison_detune: 8.0,
+            stereo_spread: 0.8,
+            vel_sens: 0.2,
+            ..base(Wave::Saw, Wave::Saw)
+        },
+    )
+}
+
+// ---------------------------------------------------------------------------- brass & winds
+
+pub fn jump_brass() -> Instrument {
+    ana(
+        "Jump Brass",
+        0.42,
+        Analog {
+            osc2_detune: 8.0,
+            cutoff: 900.0,
+            resonance: 0.1,
+            filter_env_amount: 2.6,
+            filter_env: Adsr::new(0.015, 0.5, 0.55, 0.25),
+            amp_env: Adsr::new(0.01, 0.3, 0.9, 0.2),
+            unison: 2,
+            unison_detune: 7.0,
+            stereo_spread: 0.6,
+            vel_sens: 0.4,
+            ..base(Wave::Saw, Wave::Saw)
+        },
+    )
+}
+
+pub fn fm_brass() -> Instrument {
+    fm(
+        "FM Brass",
+        0.55,
+        4,
+        0.5,
+        [
+            op(1.0, 0.0, 0.5, (0.08, 0.5, 0.6, 0.2), 0.6),
+            op(1.0, -5.0, 0.8, (0.05, 0.3, 0.9, 0.2), 0.3),
+            op(1.0, 0.0, 0.42, (0.1, 0.5, 0.55, 0.2), 0.6),
+            op(1.0, 5.0, 0.7, (0.05, 0.3, 0.9, 0.2), 0.3),
+        ],
+    )
+}
+
+pub fn pan_flute() -> Instrument {
+    ana(
+        "Pan Flute",
+        0.55,
+        Analog {
+            osc2_semi: 12.0,
+            osc_mix: 0.12,
+            noise_level: 0.14,
+            cutoff: 2600.0,
+            amp_env: Adsr::new(0.04, 0.3, 0.85, 0.2),
+            pitch_env_amount: -0.6,
+            pitch_env_decay: 0.08,
+            lfo_rate: 5.0,
+            lfo_pitch: 0.08,
+            vel_sens: 0.4,
+            ..base(Wave::Sine, Wave::Triangle)
+        },
+    )
+}
+
+pub fn shakuhachi() -> Instrument {
+    ana(
+        "Shakuhachi",
+        0.9,
+        Analog {
+            osc_mix: 0.0,
+            noise_level: 0.35,
+            filter: FilterType::BandPass,
+            cutoff: 1100.0,
+            resonance: 0.3,
+            filter_env_amount: 1.5,
+            filter_env: Adsr::new(0.01, 0.25, 0.3, 0.2),
+            amp_env: Adsr::new(0.08, 0.4, 0.8, 0.25),
+            pitch_env_amount: -1.0,
+            pitch_env_decay: 0.12,
+            lfo_rate: 4.8,
+            lfo_pitch: 0.15,
+            vel_sens: 0.5,
+            ..base(Wave::Sine, Wave::Sine)
+        },
+    )
+}
+
+pub fn synth_flute() -> Instrument {
+    ana(
+        "Synth Flute",
+        0.55,
+        Analog {
+            osc_mix: 0.0,
+            noise_level: 0.06,
+            cutoff: 2000.0,
+            amp_env: Adsr::new(0.05, 0.3, 0.9, 0.15),
+            lfo_rate: 5.2,
+            lfo_pitch: 0.1,
+            vel_sens: 0.4,
+            ..base(Wave::Triangle, Wave::Triangle)
+        },
+    )
+}
+
+pub fn synth_oboe() -> Instrument {
+    ana(
+        "Synth Reed",
+        0.6,
+        Analog {
+            pulse_width: 0.22,
+            osc_mix: 0.3,
+            filter: FilterType::BandPass,
+            cutoff: 1400.0,
+            resonance: 0.4,
+            amp_env: Adsr::new(0.04, 0.2, 0.9, 0.12),
+            lfo_rate: 5.5,
+            lfo_pitch: 0.07,
+            ..base(Wave::Square, Wave::Saw)
+        },
+    )
+}
+
+// -------------------------------------------------------------------------- bells & mallets
+
+pub fn glockenspiel() -> Instrument {
+    fm(
+        "Glockenspiel",
+        0.45,
+        4,
+        0.0,
+        [
+            op(3.5, 0.0, 0.45, (0.0005, 0.5, 0.0, 0.4), 0.6),
+            op(2.0, 0.0, 0.7, (0.0005, 1.6, 0.0, 0.8), 0.3),
+            op(7.0, 0.0, 0.2, (0.0005, 0.3, 0.0, 0.3), 0.6),
+            op(4.0, 3.0, 0.3, (0.0005, 1.0, 0.0, 0.6), 0.3),
+        ],
+    )
+}
+
+pub fn marimba() -> Instrument {
+    fm(
+        "Marimba",
+        0.65,
+        4,
+        0.0,
+        [
+            op(4.0, 0.0, 0.35, (0.0005, 0.07, 0.0, 0.05), 0.7),
+            op(1.0, 0.0, 0.8, (0.0005, 0.55, 0.0, 0.15), 0.3),
+            op(1.0, 0.0, 0.1, (0.0005, 0.2, 0.0, 0.1), 0.5),
+            op(1.0, 0.0, 0.3, (0.0005, 0.35, 0.0, 0.1), 0.3),
+        ],
+    )
+}
+
+pub fn crystal() -> Instrument {
+    fm(
+        "Crystal",
+        0.45,
+        5,
+        0.1,
+        [
+            op(7.0, 0.0, 0.3, (0.0005, 2.0, 0.1, 1.5), 0.6),
+            op(1.0, -3.0, 0.6, (0.0005, 3.0, 0.2, 2.0), 0.3),
+            op(2.01, 3.0, 0.4, (0.0005, 2.5, 0.1, 2.0), 0.3),
+            op(4.0, 0.0, 0.25, (0.0005, 1.8, 0.0, 1.5), 0.3),
+        ],
+    )
+}
+
+pub fn celesta() -> Instrument {
+    fm(
+        "Celesta",
+        0.5,
+        4,
+        0.0,
+        [
+            op(4.0, 0.0, 0.3, (0.0005, 0.6, 0.0, 0.4), 0.6),
+            op(2.0, 0.0, 0.7, (0.0005, 2.0, 0.0, 0.8), 0.3),
+            op(1.0, 0.0, 0.15, (0.0005, 0.5, 0.0, 0.3), 0.5),
+            op(4.0, 2.0, 0.2, (0.0005, 1.0, 0.0, 0.5), 0.3),
+        ],
+    )
+}
+
+pub fn kalimba() -> Instrument {
+    fm(
+        "Kalimba",
+        0.6,
+        4,
+        0.0,
+        [
+            op(3.0, 0.0, 0.4, (0.0005, 0.12, 0.0, 0.1), 0.7),
+            op(1.0, 0.0, 0.8, (0.0005, 0.9, 0.0, 0.3), 0.3),
+            op(5.4, 0.0, 0.15, (0.0005, 0.08, 0.0, 0.05), 0.7),
+            op(2.0, 0.0, 0.2, (0.0005, 0.4, 0.0, 0.2), 0.3),
+        ],
+    )
+}
+
+// ------------------------------------------------------------------------------------ drums
+
+pub fn kick_808() -> Instrument {
+    drum(
+        "808 Kick",
+        1.0,
+        Analog {
+            osc_mix: 0.0,
+            filter: FilterType::Off,
+            pitch_env_amount: 24.0,
+            pitch_env_decay: 0.06,
+            amp_env: Adsr::new(0.0005, 1.2, 0.0, 0.1),
+            drive: 0.15,
+            key_track: 0.0,
+            vel_sens: 0.5,
+            ..base(Wave::Sine, Wave::Sine)
+        },
+    )
+}
+
+pub fn punch_kick() -> Instrument {
+    drum(
+        "909 Kick",
+        1.0,
+        Analog {
+            osc_mix: 0.2,
+            filter: FilterType::Off,
+            pitch_env_amount: 36.0,
+            pitch_env_decay: 0.03,
+            amp_env: Adsr::new(0.0005, 0.45, 0.0, 0.06),
+            drive: 0.6,
+            key_track: 0.0,
+            vel_sens: 0.6,
+            ..base(Wave::Sine, Wave::Triangle)
+        },
+    )
+}
+
+pub fn simmons_tom() -> Instrument {
+    drum(
+        "Simmons Tom",
+        0.85,
+        Analog {
+            osc_mix: 0.0,
+            noise_level: 0.25,
+            cutoff: 1800.0,
+            filter_env_amount: 1.5,
+            filter_env: Adsr::new(0.0005, 0.2, 0.0, 0.1),
+            pitch_env_amount: 14.0,
+            pitch_env_decay: 0.25,
+            amp_env: Adsr::new(0.0005, 0.8, 0.0, 0.2),
+            key_track: 0.6,
+            vel_sens: 0.5,
+            ..base(Wave::Sine, Wave::Sine)
+        },
+    )
+}
+
+pub fn clap() -> Instrument {
+    drum(
+        "Hand Clap",
+        0.75,
+        Analog {
+            osc_mix: 0.0,
+            filter: FilterType::BandPass,
+            cutoff: 1100.0,
+            resonance: 0.3,
+            key_track: 0.0,
+            amp_env: Adsr::new(0.0005, 0.22, 0.0, 0.08),
+            vel_sens: 0.6,
+            ..base(Wave::Noise, Wave::Noise)
+        },
+    )
+}
+
+pub fn open_hat() -> Instrument {
+    drum(
+        "Open Hat",
+        0.35,
+        Analog {
+            filter: FilterType::HighPass,
+            cutoff: 6500.0,
+            resonance: 0.2,
+            key_track: 0.0,
+            amp_env: Adsr::new(0.0005, 0.45, 0.0, 0.1),
+            vel_sens: 0.7,
+            ..base(Wave::Noise, Wave::Noise)
+        },
+    )
+}
+
+pub fn rimshot() -> Instrument {
+    drum(
+        "Rimshot",
+        0.6,
+        Analog {
+            osc2_semi: 7.0,
+            osc_mix: 0.4,
+            filter: FilterType::HighPass,
+            cutoff: 600.0,
+            key_track: 0.0,
+            amp_env: Adsr::new(0.0005, 0.04, 0.0, 0.02),
+            ..base(Wave::Triangle, Wave::Square)
+        },
+    )
+}
+
+// ------------------------------------------------------------------------------- percussion
+
+pub fn cowbell() -> Instrument {
+    // two detuned squares (ratio ≈ 540:800 Hz) through a resonant band-pass
+    let mut i = drum(
+        "Cowbell",
+        0.45,
+        Analog {
+            pulse_width: 0.5,
+            osc2_semi: 6.8,
+            osc_mix: 0.5,
+            filter: FilterType::BandPass,
+            cutoff: 800.0,
+            resonance: 0.35,
+            key_track: 1.0,
+            amp_env: Adsr::new(0.0005, 0.3, 0.0, 0.05),
+            vel_sens: 0.5,
+            ..base(Wave::Square, Wave::Square)
+        },
+    );
+    i.transpose = 12;
+    i
+}
+
+pub fn claves() -> Instrument {
+    let mut i = drum(
+        "Claves",
+        0.55,
+        Analog {
+            osc_mix: 0.0,
+            filter: FilterType::Off,
+            amp_env: Adsr::new(0.0005, 0.06, 0.0, 0.03),
+            ..base(Wave::Sine, Wave::Sine)
+        },
+    );
+    i.transpose = 31;
+    i
+}
+
+pub fn timpani() -> Instrument {
+    drum(
+        "Timpani",
+        0.8,
+        Analog {
+            osc_mix: 0.0,
+            noise_level: 0.05,
+            cutoff: 600.0,
+            key_track: 0.5,
+            pitch_env_amount: 0.8,
+            pitch_env_decay: 0.3,
+            amp_env: Adsr::new(0.002, 2.0, 0.0, 0.5),
+            ..base(Wave::Sine, Wave::Sine)
+        },
+    )
+}
+
+pub fn shaker() -> Instrument {
+    drum(
+        "Shaker",
+        0.3,
+        Analog {
+            filter: FilterType::HighPass,
+            cutoff: 5000.0,
+            key_track: 0.0,
+            amp_env: Adsr::new(0.02, 0.08, 0.0, 0.04),
+            ..base(Wave::Noise, Wave::Noise)
+        },
+    )
+}
+
+// -------------------------------------------------------------------------- rhythm composer
+// 808/909-flavoured drum machine voices. Metallic sounds use two square oscillators spread
+// into a six-oscillator cluster by wide unison detune, like the originals' square banks.
+
+pub fn metal(cutoff: f32, decay: f32) -> Analog {
+    Analog {
+        pulse_width: 0.5,
+        osc2_semi: 7.4,
+        osc_mix: 0.5,
+        noise_level: 0.25,
+        filter: FilterType::HighPass,
+        cutoff,
+        resonance: 0.25,
+        key_track: 0.0,
+        amp_env: Adsr::new(0.0005, decay, 0.0, decay * 0.3),
+        unison: 3,
+        unison_detune: 70.0,
+        vel_sens: 0.7,
+        ..base(Wave::Square, Wave::Square)
+    }
+}
+
+pub fn snare_808() -> Instrument {
+    drum(
+        "808 Snare",
+        0.65,
+        Analog {
+            osc2_semi: 9.0,
+            osc_mix: 0.35,
+            noise_level: 0.5,
+            filter: FilterType::HighPass,
+            cutoff: 250.0,
+            key_track: 0.0,
+            pitch_env_amount: 3.0,
+            pitch_env_decay: 0.02,
+            amp_env: Adsr::new(0.0005, 0.2, 0.0, 0.05),
+            vel_sens: 0.7,
+            ..base(Wave::Triangle, Wave::Triangle)
+        },
+    )
+}
+
+pub fn snare_909() -> Instrument {
+    drum(
+        "909 Snare",
+        0.65,
+        Analog {
+            osc2_semi: 5.0,
+            osc_mix: 0.3,
+            noise_level: 0.8,
+            filter: FilterType::LowPass,
+            cutoff: 7000.0,
+            key_track: 0.0,
+            pitch_env_amount: 8.0,
+            pitch_env_decay: 0.015,
+            amp_env: Adsr::new(0.0005, 0.25, 0.0, 0.08),
+            drive: 0.3,
+            vel_sens: 0.7,
+            ..base(Wave::Triangle, Wave::Triangle)
+        },
+    )
+}
+
+pub fn hat_808_closed() -> Instrument {
+    drum("808 Closed Hat", 1.0, metal(7000.0, 0.05))
+}
+
+pub fn hat_808_open() -> Instrument {
+    drum("808 Open Hat", 1.0, metal(7000.0, 0.5))
+}
+
+pub fn hat_909_closed() -> Instrument {
+    let mut a = metal(8500.0, 0.07);
+    a.noise_level = 0.7;
+    drum("909 Closed Hat", 0.7, a)
+}
+
+pub fn ride_909() -> Instrument {
+    let mut a = metal(5000.0, 1.6);
+    a.noise_level = 0.15;
+    a.osc2_semi = 5.3;
+    drum("909 Ride", 0.7, a)
+}
+
+pub fn crash_909() -> Instrument {
+    let mut a = metal(4500.0, 2.2);
+    a.noise_level = 0.9;
+    drum("909 Crash", 0.45, a)
+}
+
+pub fn tom_808(name: &str, transpose: i8) -> Instrument {
+    let mut i = drum(
+        name,
+        0.8,
+        Analog {
+            osc_mix: 0.0,
+            noise_level: 0.03,
+            filter: FilterType::Off,
+            pitch_env_amount: 4.0,
+            pitch_env_decay: 0.1,
+            amp_env: Adsr::new(0.0005, 0.5, 0.0, 0.1),
+            vel_sens: 0.5,
+            ..base(Wave::Sine, Wave::Sine)
+        },
+    );
+    i.transpose = transpose;
+    i
+}
+
+pub fn conga_808() -> Instrument {
+    let mut i = drum(
+        "808 Conga",
+        0.7,
+        Analog {
+            osc_mix: 0.0,
+            filter: FilterType::Off,
+            pitch_env_amount: 2.0,
+            pitch_env_decay: 0.03,
+            amp_env: Adsr::new(0.0005, 0.25, 0.0, 0.05),
+            ..base(Wave::Sine, Wave::Sine)
+        },
+    );
+    i.transpose = 12;
+    i
+}
+
+pub fn rim_909() -> Instrument {
+    let mut i = drum(
+        "909 Rim",
+        1.0,
+        Analog {
+            osc2_semi: 17.0,
+            osc_mix: 0.5,
+            filter: FilterType::BandPass,
+            cutoff: 1300.0,
+            resonance: 0.2,
+            drive: 0.4,
+            key_track: 0.0,
+            amp_env: Adsr::new(0.0005, 0.03, 0.0, 0.02),
+            ..base(Wave::Triangle, Wave::Triangle)
+        },
+    );
+    i.transpose = 12;
+    i
+}
+
+pub fn maracas_808() -> Instrument {
+    drum(
+        "808 Maracas",
+        0.6,
+        Analog {
+            filter: FilterType::HighPass,
+            cutoff: 7500.0,
+            key_track: 0.0,
+            amp_env: Adsr::new(0.0005, 0.04, 0.0, 0.03),
+            ..base(Wave::Noise, Wave::Noise)
+        },
+    )
+}
+
+pub fn clap_909() -> Instrument {
+    drum(
+        "909 Clap",
+        0.75,
+        Analog {
+            filter: FilterType::BandPass,
+            cutoff: 1300.0,
+            resonance: 0.35,
+            key_track: 0.0,
+            // a slightly delayed, swelling attack mimics the multi-burst clap envelope
+            amp_env: Adsr::new(0.008, 0.3, 0.0, 0.1),
+            drive: 0.3,
+            vel_sens: 0.6,
+            ..base(Wave::Noise, Wave::Noise)
+        },
+    )
+}
+
+// ---------------------------------------------------------------------------- techno & rave
+
+pub fn acid_303() -> Instrument {
+    ana(
+        "Acid Line",
+        0.55,
+        Analog {
+            osc_mix: 0.0,
+            filter: FilterType::LowPass24,
+            cutoff: 350.0,
+            resonance: 0.85,
+            filter_env_amount: 3.5,
+            key_track: 0.3,
+            filter_env: Adsr::new(0.001, 0.22, 0.0, 0.1),
+            amp_env: Adsr::new(0.001, 0.3, 0.8, 0.04),
+            drive: 0.35,
+            vel_sens: 0.6,
+            ..base(Wave::Saw, Wave::Saw)
+        },
+    )
+}
+
+pub fn acid_square() -> Instrument {
+    let mut i = acid_303();
+    i.name = "Acid Square".into();
+    if let InstrumentKind::Analog(a) = &mut i.kind {
+        a.osc1 = Wave::Square;
+        a.cutoff = 300.0;
+    }
+    i
+}
+
+pub fn hoover() -> Instrument {
+    ana(
+        "Hoover",
+        0.35,
+        Analog {
+            pulse_width: 0.3,
+            osc2_semi: -12.0,
+            osc_mix: 0.45,
+            lfo_rate: 1.2,
+            lfo_pw: 0.25,
+            cutoff: 3500.0,
+            resonance: 0.1,
+            pitch_env_amount: -5.0,
+            pitch_env_decay: 0.18,
+            amp_env: Adsr::new(0.01, 0.4, 0.85, 0.5),
+            unison: 7,
+            unison_detune: 45.0,
+            stereo_spread: 1.0,
+            drive: 0.25,
+            ..base(Wave::Saw, Wave::Square)
+        },
+    )
+}
+
+pub fn rave_stab() -> Instrument {
+    ana(
+        "Rave Stab",
+        0.4,
+        Analog {
+            osc2_semi: 7.0,
+            osc_mix: 0.45,
+            sub_level: 0.2,
+            cutoff: 2400.0,
+            resonance: 0.3,
+            filter_env_amount: 2.5,
+            filter_env: Adsr::new(0.0005, 0.18, 0.15, 0.1),
+            amp_env: Adsr::new(0.0005, 0.35, 0.0, 0.12),
+            unison: 3,
+            unison_detune: 18.0,
+            stereo_spread: 0.7,
+            drive: 0.3,
+            ..base(Wave::Saw, Wave::Saw)
+        },
+    )
+}
+
+pub fn house_organ() -> Instrument {
+    fm(
+        "House Organ",
+        0.7,
+        7,
+        0.2,
+        [
+            op(0.5, 0.0, 0.7, (0.001, 0.35, 0.3, 0.06), 0.4),
+            op(1.0, 0.0, 0.6, (0.001, 0.3, 0.35, 0.06), 0.4),
+            op(2.0, 2.0, 0.4, (0.001, 0.2, 0.2, 0.06), 0.5),
+            op(4.0, 0.0, 0.18, (0.001, 0.08, 0.0, 0.05), 0.6),
+        ],
+    )
+}
+
+pub fn reese_bass() -> Instrument {
+    ana(
+        "Reese Bass",
+        0.6,
+        Analog {
+            osc_mix: 0.5,
+            osc2_detune: 18.0,
+            filter: FilterType::LowPass24,
+            cutoff: 420.0,
+            resonance: 0.2,
+            amp_env: Adsr::new(0.005, 0.5, 0.95, 0.15),
+            unison: 2,
+            unison_detune: 22.0,
+            stereo_spread: 0.3,
+            drive: 0.4,
+            lfo_rate: 0.15,
+            lfo_cutoff: 0.6,
+            ..base(Wave::Saw, Wave::Saw)
+        },
+    )
+}
+
+pub fn gabber_kick() -> Instrument {
+    drum(
+        "Gabber Kick",
+        0.6,
+        Analog {
+            osc_mix: 0.3,
+            filter: FilterType::LowPass,
+            cutoff: 2500.0,
+            key_track: 0.0,
+            pitch_env_amount: 30.0,
+            pitch_env_decay: 0.04,
+            amp_env: Adsr::new(0.0005, 0.6, 0.2, 0.08),
+            drive: 1.0,
+            ..base(Wave::Sine, Wave::Triangle)
+        },
+    )
+}
+
+pub fn dub_chord() -> Instrument {
+    ana(
+        "Dub Chord",
+        0.8,
+        Analog {
+            osc2_semi: 7.0,
+            osc_mix: 0.45,
+            filter: FilterType::BandPass,
+            cutoff: 900.0,
+            resonance: 0.45,
+            filter_env_amount: 1.5,
+            filter_env: Adsr::new(0.002, 0.3, 0.2, 0.6),
+            amp_env: Adsr::new(0.002, 0.5, 0.25, 0.9),
+            unison: 2,
+            unison_detune: 10.0,
+            stereo_spread: 0.8,
+            ..base(Wave::Saw, Wave::Saw)
+        },
+    )
+}
+
+pub fn bleep() -> Instrument {
+    ana(
+        "Bleep",
+        0.5,
+        Analog {
+            osc_mix: 0.0,
+            filter: FilterType::Off,
+            amp_env: Adsr::new(0.001, 0.12, 0.0, 0.05),
+            ..base(Wave::Sine, Wave::Sine)
+        },
+    )
+}
+
+pub fn sine_sub() -> Instrument {
+    ana(
+        "Sine Sub",
+        0.8,
+        Analog {
+            osc_mix: 0.0,
+            filter: FilterType::Off,
+            drive: 0.15,
+            amp_env: Adsr::new(0.004, 0.4, 0.9, 0.08),
+            ..base(Wave::Sine, Wave::Sine)
+        },
+    )
+}
+
+pub fn trance_pluck() -> Instrument {
+    ana(
+        "Trance Pluck",
+        0.4,
+        Analog {
+            osc2_semi: 12.0,
+            osc_mix: 0.3,
+            filter: FilterType::LowPass24,
+            cutoff: 600.0,
+            resonance: 0.3,
+            filter_env_amount: 4.0,
+            filter_env: Adsr::new(0.0005, 0.18, 0.05, 0.2),
+            amp_env: Adsr::new(0.0005, 0.45, 0.0, 0.3),
+            unison: 5,
+            unison_detune: 24.0,
+            stereo_spread: 0.9,
+            ..base(Wave::Saw, Wave::Saw)
+        },
+    )
+}
+
+pub fn euro_lead() -> Instrument {
+    ana(
+        "Eurodance Lead",
+        0.38,
+        Analog {
+            osc2_semi: 12.0,
+            pulse_width: 0.35,
+            osc_mix: 0.4,
+            cutoff: 3800.0,
+            resonance: 0.2,
+            filter_env_amount: 1.0,
+            amp_env: Adsr::new(0.003, 0.25, 0.8, 0.15),
+            unison: 3,
+            unison_detune: 16.0,
+            stereo_spread: 0.7,
+            ..base(Wave::Saw, Wave::Square)
+        },
+    )
+}
+
+pub fn detroit_strings() -> Instrument {
+    let mut i = string_ensemble();
+    i.name = "Detroit Strings".into();
+    if let InstrumentKind::Analog(a) = &mut i.kind {
+        a.cutoff = 2200.0;
+        a.amp_env = Adsr::new(0.6, 1.0, 0.9, 2.0);
+    }
+    i
+}
+
+pub fn minimal_click() -> Instrument {
+    drum(
+        "Minimal Click",
+        0.9,
+        Analog {
+            osc_mix: 0.0,
+            filter: FilterType::HighPass,
+            cutoff: 1500.0,
+            key_track: 0.0,
+            amp_env: Adsr::new(0.0005, 0.03, 0.0, 0.01),
+            ..base(Wave::Square, Wave::Square)
+        },
+    )
+}
+
+// ---------------------------------------------------------------------------------- hits & fx
+
+pub fn orchestra_hit() -> Instrument {
+    drum(
+        "Orchestra Hit",
+        0.5,
+        Analog {
+            osc2_semi: 7.0,
+            osc_mix: 0.4,
+            sub_level: 0.4,
+            drive: 0.3,
+            cutoff: 3000.0,
+            filter_env_amount: 2.0,
+            filter_env: Adsr::new(0.0005, 0.15, 0.3, 0.2),
+            amp_env: Adsr::new(0.0005, 0.5, 0.0, 0.15),
+            pitch_env_amount: 1.0,
+            pitch_env_decay: 0.02,
+            unison: 5,
+            unison_detune: 30.0,
+            stereo_spread: 0.8,
+            ..base(Wave::Saw, Wave::Saw)
+        },
+    )
+}
+
+pub fn laser_zap() -> Instrument {
+    drum(
+        "Laser Zap",
+        0.8,
+        Analog {
+            osc_mix: 0.0,
+            filter: FilterType::LowPass24,
+            cutoff: 3000.0,
+            pitch_env_amount: 48.0,
+            pitch_env_decay: 0.12,
+            amp_env: Adsr::new(0.0005, 0.3, 0.0, 0.1),
+            ..base(Wave::Square, Wave::Square)
+        },
+    )
+}
+
+pub fn scifi_sweep() -> Instrument {
+    ana(
+        "Sci-Fi Sweep",
+        0.4,
+        Analog {
+            osc2_semi: 0.5,
+            filter: FilterType::BandPass,
+            cutoff: 800.0,
+            resonance: 0.7,
+            lfo_rate: 0.5,
+            lfo_cutoff: 3.0,
+            amp_env: Adsr::new(0.3, 1.0, 0.9, 1.5),
+            unison: 3,
+            unison_detune: 20.0,
+            stereo_spread: 1.0,
+            ..base(Wave::Saw, Wave::Saw)
+        },
+    )
+}
+
+pub fn noise_riser() -> Instrument {
+    ana(
+        "Noise Riser",
+        0.9,
+        Analog {
+            filter: FilterType::BandPass,
+            cutoff: 250.0,
+            resonance: 0.6,
+            filter_env_amount: 5.0,
+            filter_env: Adsr::new(3.0, 1.0, 1.0, 1.0),
+            amp_env: Adsr::new(2.5, 1.0, 1.0, 0.8),
+            key_track: 0.0,
+            ..base(Wave::Noise, Wave::Noise)
+        },
+    )
+}
+
+pub fn thunder_drop() -> Instrument {
+    drum(
+        "Thunder Drop",
+        0.8,
+        Analog {
+            osc_mix: 0.6,
+            cutoff: 200.0,
+            filter_env_amount: 3.0,
+            filter_env: Adsr::new(0.001, 2.0, 0.0, 1.0),
+            pitch_env_amount: 12.0,
+            pitch_env_decay: 0.6,
+            amp_env: Adsr::new(0.001, 3.0, 0.0, 1.0),
+            drive: 0.5,
+            key_track: 0.0,
+            ..base(Wave::Sine, Wave::Noise)
+        },
+    )
+}
+
+// ------------------------------------------------------------------- cinematic / polysynth
+// Slow-swelling, heavily modulated polysynth voices in the spirit of early-80s film scores.
+
+pub fn poly_brass() -> Instrument {
+    ana(
+        "Polysynth Brass",
+        0.42,
+        Analog {
+            osc2_detune: 7.0,
+            osc_mix: 0.5,
+            cutoff: 500.0,
+            resonance: 0.15,
+            filter_env_amount: 2.5,
+            filter_env: Adsr::new(0.5, 1.5, 0.5, 1.5),
+            amp_env: Adsr::new(0.25, 1.0, 0.9, 1.6),
+            pitch_env_amount: -0.3,
+            pitch_env_decay: 0.25,
+            lfo_rate: 5.0,
+            lfo_pitch: 0.06,
+            unison: 2,
+            unison_detune: 10.0,
+            stereo_spread: 0.8,
+            vel_sens: 0.4,
+            ..base(Wave::Saw, Wave::Saw)
+        },
+    )
+}
+
+pub fn space_lead() -> Instrument {
+    ana(
+        "Space Lead",
+        0.42,
+        Analog {
+            osc2_detune: 5.0,
+            osc_mix: 0.3,
+            cutoff: 1800.0,
+            resonance: 0.25,
+            filter_env_amount: 1.2,
+            filter_env: Adsr::new(0.15, 1.0, 0.6, 1.0),
+            amp_env: Adsr::new(0.08, 0.5, 0.9, 1.2),
+            lfo_rate: 5.0,
+            lfo_pitch: 0.12,
+            unison: 2,
+            unison_detune: 6.0,
+            stereo_spread: 0.5,
+            ..base(Wave::Saw, Wave::Square)
+        },
+    )
+}
+
+pub fn nebula_pad() -> Instrument {
+    ana(
+        "Nebula Pad",
+        0.45,
+        Analog {
+            osc2_semi: 12.0,
+            osc2_detune: 6.0,
+            osc_mix: 0.35,
+            filter: FilterType::LowPass24,
+            cutoff: 500.0,
+            resonance: 0.5,
+            filter_env_amount: 1.0,
+            filter_env: Adsr::new(2.0, 2.0, 0.6, 3.0),
+            lfo_rate: 0.06,
+            lfo_cutoff: 1.8,
+            amp_env: Adsr::new(1.5, 1.0, 0.9, 3.0),
+            unison: 3,
+            unison_detune: 14.0,
+            stereo_spread: 1.0,
+            vel_sens: 0.2,
+            ..base(Wave::Saw, Wave::Saw)
+        },
+    )
+}
+
+pub fn gong() -> Instrument {
+    let mut i = fm(
+        "Gong",
+        0.6,
+        4,
+        0.4,
+        [
+            op(1.41, 0.0, 0.5, (0.002, 3.0, 0.1, 3.0), 0.3),
+            op(1.0, 0.0, 0.75, (0.01, 6.0, 0.0, 4.0), 0.2),
+            op(2.76, 0.0, 0.35, (0.002, 2.0, 0.0, 2.0), 0.3),
+            op(0.5, 7.0, 0.5, (0.02, 5.0, 0.0, 4.0), 0.2),
+        ],
+    );
+    i.nna = Nna::Continue;
+    i
+}
+
+pub fn ocean_swell() -> Instrument {
+    ana(
+        "Ocean Swell",
+        1.0,
+        Analog {
+            cutoff: 900.0,
+            resonance: 0.2,
+            lfo_rate: 0.12,
+            lfo_cutoff: 1.5,
+            key_track: 0.0,
+            amp_env: Adsr::new(2.0, 1.0, 1.0, 3.0),
+            ..base(Wave::Noise, Wave::Noise)
+        },
+    )
+}
+
+// ----------------------------------------------------------------- late-70s french electronic
+// Phased string machines, bouncing sequencer basses and the soft preset-rhythm box sound.
+
+pub fn phased_strings() -> Instrument {
+    ana(
+        "Phased Strings",
+        0.42,
+        Analog {
+            osc2_semi: 12.0,
+            osc2_detune: 4.0,
+            osc_mix: 0.4,
+            cutoff: 3200.0,
+            resonance: 0.05,
+            amp_env: Adsr::new(0.35, 1.0, 0.9, 1.5),
+            unison: 3,
+            unison_detune: 14.0,
+            stereo_spread: 0.8,
+            phaser: 0.9,
+            phaser_rate: 0.18,
+            lfo_rate: 5.5,
+            lfo_pitch: 0.05,
+            vel_sens: 0.2,
+            ..base(Wave::Saw, Wave::Saw)
+        },
+    )
+}
+
+pub fn bounce_bass() -> Instrument {
+    ana(
+        "Bounce Bass",
+        0.65,
+        Analog {
+            pulse_width: 0.4,
+            osc_mix: 0.35,
+            osc2_detune: 6.0,
+            cutoff: 380.0,
+            resonance: 0.45,
+            filter_env_amount: 3.2,
+            key_track: 0.3,
+            filter_env: Adsr::new(0.001, 0.16, 0.1, 0.1),
+            amp_env: Adsr::new(0.001, 0.35, 0.5, 0.08),
+            ..base(Wave::Saw, Wave::Square)
+        },
+    )
+}
+
+pub fn ether_lead() -> Instrument {
+    ana(
+        "Ether Lead",
+        0.45,
+        Analog {
+            pulse_width: 0.3,
+            osc_mix: 0.25,
+            cutoff: 1600.0,
+            resonance: 0.35,
+            filter_env_amount: 0.8,
+            filter_env: Adsr::new(0.05, 0.4, 0.6, 0.5),
+            amp_env: Adsr::new(0.04, 0.3, 0.9, 0.4),
+            lfo_rate: 5.2,
+            lfo_pitch: 0.14,
+            ..base(Wave::Square, Wave::Triangle)
+        },
+    )
+}
+
+pub fn laser_harp() -> Instrument {
+    ana(
+        "Laser Harp",
+        0.4,
+        Analog {
+            osc2_semi: 12.0,
+            osc_mix: 0.3,
+            cutoff: 1400.0,
+            resonance: 0.35,
+            filter_env_amount: 2.5,
+            filter_env: Adsr::new(0.001, 0.5, 0.3, 0.8),
+            amp_env: Adsr::new(0.002, 1.2, 0.5, 1.0),
+            unison: 2,
+            unison_detune: 8.0,
+            stereo_spread: 0.6,
+            lfo_rate: 5.0,
+            lfo_pitch: 0.05,
+            ..base(Wave::Saw, Wave::Saw)
+        },
+    )
+}
+
+pub fn seq_pluck() -> Instrument {
+    ana(
+        "Sequence Pluck",
+        0.5,
+        Analog {
+            osc_mix: 0.5,
+            osc2_detune: 7.0,
+            filter: FilterType::LowPass24,
+            cutoff: 500.0,
+            resonance: 0.55,
+            filter_env_amount: 3.0,
+            filter_env: Adsr::new(0.0005, 0.12, 0.05, 0.1),
+            amp_env: Adsr::new(0.0005, 0.25, 0.2, 0.1),
+            ..base(Wave::Saw, Wave::Square)
+        },
+    )
+}
+
+pub fn box_kick() -> Instrument {
+    drum(
+        "Box Kick",
+        0.9,
+        Analog {
+            osc_mix: 0.0,
+            filter: FilterType::Off,
+            pitch_env_amount: 7.0,
+            pitch_env_decay: 0.03,
+            amp_env: Adsr::new(0.0005, 0.22, 0.0, 0.05),
+            vel_sens: 0.5,
+            ..base(Wave::Sine, Wave::Sine)
+        },
+    )
+}
+
+pub fn box_tick() -> Instrument {
+    drum(
+        "Box Tick",
+        0.7,
+        Analog {
+            filter: FilterType::HighPass,
+            cutoff: 8000.0,
+            key_track: 0.0,
+            amp_env: Adsr::new(0.0005, 0.03, 0.0, 0.02),
+            ..base(Wave::Noise, Wave::Noise)
+        },
+    )
+}
+
+pub fn wood_block() -> Instrument {
+    let mut i = drum(
+        "Wood Block",
+        0.6,
+        Analog {
+            osc2_semi: 7.0,
+            osc_mix: 0.3,
+            filter: FilterType::Off,
+            pitch_env_amount: 3.0,
+            pitch_env_decay: 0.01,
+            amp_env: Adsr::new(0.0005, 0.07, 0.0, 0.03),
+            ..base(Wave::Triangle, Wave::Sine)
+        },
+    );
+    i.transpose = 24;
+    i
+}
+
+pub fn box_snare() -> Instrument {
+    drum(
+        "Box Snare",
+        0.6,
+        Analog {
+            osc_mix: 0.0,
+            noise_level: 0.6,
+            filter: FilterType::BandPass,
+            cutoff: 2500.0,
+            resonance: 0.2,
+            key_track: 0.0,
+            amp_env: Adsr::new(0.0005, 0.12, 0.0, 0.05),
+            ..base(Wave::Triangle, Wave::Triangle)
+        },
+    )
+}
+
+pub fn wind_sweep() -> Instrument {
+    ana(
+        "Wind Sweep",
+        1.0,
+        Analog {
+            filter: FilterType::BandPass,
+            cutoff: 700.0,
+            resonance: 0.7,
+            lfo_rate: 0.09,
+            lfo_cutoff: 2.0,
+            key_track: 0.0,
+            amp_env: Adsr::new(1.5, 1.0, 1.0, 2.5),
+            ..base(Wave::Noise, Wave::Noise)
+        },
+    )
+}
+
+// ------------------------------------------------------------------------------------ electro
+// Robot pop: vocoder-like formant voices, pure square melodies, tight electronic drums.
+
+pub fn robot_choir() -> Instrument {
+    ana(
+        "Robot Choir",
+        0.55,
+        Analog {
+            pulse_width: 0.3,
+            osc_mix: 0.4,
+            osc2_detune: 6.0,
+            filter: FilterType::Formant,
+            vowel: 3.0,
+            resonance: 0.6,
+            lfo_rate: 0.3,
+            lfo_cutoff: 0.3,
+            amp_env: Adsr::new(0.15, 0.5, 0.9, 0.6),
+            unison: 2,
+            unison_detune: 8.0,
+            stereo_spread: 0.7,
+            vel_sens: 0.3,
+            ..base(Wave::Saw, Wave::Square)
+        },
+    )
+}
+
+pub fn robot_voice() -> Instrument {
+    ana(
+        "Robot Voice",
+        0.6,
+        Analog {
+            pulse_width: 0.2,
+            osc_mix: 0.3,
+            noise_level: 0.05,
+            filter: FilterType::Formant,
+            vowel: 0.0,
+            resonance: 0.7,
+            amp_env: Adsr::new(0.01, 0.2, 0.85, 0.06),
+            ..base(Wave::Saw, Wave::Square)
+        },
+    )
+}
+
+pub fn vocoder_lead() -> Instrument {
+    ana(
+        "Vocoder Lead",
+        0.55,
+        Analog {
+            osc_mix: 0.3,
+            osc2_semi: 12.0,
+            filter: FilterType::Formant,
+            vowel: 4.0,
+            resonance: 0.55,
+            // "oo-wah": the filter envelope opens the vowel from U toward E, then settles back
+            filter_env_amount: -3.0,
+            filter_env: Adsr::new(0.08, 0.35, 0.0, 0.2),
+            amp_env: Adsr::new(0.02, 0.3, 0.85, 0.25),
+            lfo_rate: 5.0,
+            lfo_pitch: 0.06,
+            ..base(Wave::Saw, Wave::Saw)
+        },
+    )
+}
+
+pub fn pure_square() -> Instrument {
+    ana(
+        "Pure Square",
+        0.42,
+        Analog {
+            osc_mix: 0.0,
+            cutoff: 3000.0,
+            resonance: 0.1,
+            filter_env_amount: 0.6,
+            filter_env: Adsr::new(0.002, 0.2, 0.4, 0.1),
+            amp_env: Adsr::new(0.002, 0.15, 0.8, 0.08),
+            vel_sens: 0.3,
+            ..base(Wave::Square, Wave::Square)
+        },
+    )
+}
+
+pub fn electro_kick() -> Instrument {
+    drum(
+        "Electro Kick",
+        1.0,
+        Analog {
+            osc_mix: 0.08,
+            filter: FilterType::Off,
+            pitch_env_amount: 24.0,
+            pitch_env_decay: 0.015,
+            amp_env: Adsr::new(0.0005, 0.3, 0.0, 0.05),
+            drive: 0.2,
+            vel_sens: 0.5,
+            ..base(Wave::Sine, Wave::Square)
+        },
+    )
+}
+
+pub fn electro_snare() -> Instrument {
+    drum(
+        "Electro Snare",
+        0.7,
+        Analog {
+            osc_mix: 0.0,
+            noise_level: 0.7,
+            filter: FilterType::HighPass,
+            cutoff: 400.0,
+            key_track: 0.0,
+            pitch_env_amount: 6.0,
+            pitch_env_decay: 0.02,
+            amp_env: Adsr::new(0.0005, 0.15, 0.0, 0.05),
+            vel_sens: 0.6,
+            ..base(Wave::Triangle, Wave::Triangle)
+        },
+    )
+}
+
+pub fn metal_hit() -> Instrument {
+    let mut i = fm(
+        "Metal Hit",
+        0.5,
+        4,
+        0.35,
+        [
+            op(3.53, 0.0, 0.55, (0.0005, 0.25, 0.0, 0.2), 0.6),
+            op(1.0, 0.0, 0.75, (0.0005, 0.6, 0.0, 0.3), 0.3),
+            op(5.19, 0.0, 0.4, (0.0005, 0.15, 0.0, 0.1), 0.6),
+            op(1.41, 0.0, 0.5, (0.0005, 0.4, 0.0, 0.3), 0.3),
+        ],
+    );
+    i.nna = Nna::Cut;
+    i
+}
+
+pub fn electro_bass() -> Instrument {
+    ana(
+        "Electro Bass",
+        0.65,
+        Analog {
+            pulse_width: 0.35,
+            osc_mix: 0.0,
+            cutoff: 700.0,
+            resonance: 0.25,
+            filter_env_amount: 1.8,
+            filter_env: Adsr::new(0.001, 0.1, 0.2, 0.05),
+            amp_env: Adsr::new(0.001, 0.18, 0.0, 0.05),
+            ..base(Wave::Square, Wave::Square)
+        },
+    )
+}
+
+pub fn calculator() -> Instrument {
+    let mut i = drum(
+        "Calculator Blip",
+        0.45,
+        Analog {
+            pulse_width: 0.25,
+            osc_mix: 0.0,
+            filter: FilterType::Off,
+            amp_env: Adsr::new(0.0005, 0.06, 0.0, 0.02),
+            ..base(Wave::Square, Wave::Square)
+        },
+    );
+    i.nna = Nna::Cut;
+    i
+}
+
+// ----------------------------------------------------------------------------- miami nights
+
+/// Expressive, slightly overdriven lead that sings like a guitar; write bends with Gxx.
+pub fn night_lead() -> Instrument {
+    ana(
+        "Night Lead",
+        0.4,
+        Analog {
+            osc2_detune: 7.0,
+            osc_mix: 0.4,
+            cutoff: 2200.0,
+            resonance: 0.3,
+            filter_env_amount: 1.0,
+            filter_env: Adsr::new(0.01, 0.5, 0.6, 0.3),
+            amp_env: Adsr::new(0.01, 0.3, 0.9, 0.35),
+            drive: 0.5,
+            lfo_rate: 5.5,
+            lfo_pitch: 0.12,
+            unison: 2,
+            unison_detune: 6.0,
+            stereo_spread: 0.4,
+            ..base(Wave::Saw, Wave::Square)
+        },
+    )
+}
+
+/// Heroic, overdriven "guitar" lead for big movie anthems; bend into notes with Gxx.
+pub fn anthem_guitar() -> Instrument {
+    ana(
+        "Anthem Guitar",
+        0.36,
+        Analog {
+            osc2_detune: 10.0,
+            osc_mix: 0.5,
+            cutoff: 2600.0,
+            resonance: 0.2,
+            filter_env_amount: 0.8,
+            filter_env: Adsr::new(0.005, 0.6, 0.6, 0.4),
+            amp_env: Adsr::new(0.01, 0.5, 0.85, 0.5),
+            drive: 0.9,
+            lfo_rate: 5.5,
+            lfo_pitch: 0.14,
+            unison: 2,
+            unison_detune: 8.0,
+            stereo_spread: 0.5,
+            ..base(Wave::Saw, Wave::Saw)
+        },
+    )
+}
+
+pub fn tambourine() -> Instrument {
+    let mut a = metal(7000.0, 0.14);
+    a.noise_level = 0.9;
+    a.osc_mix = 0.5;
+    drum("Tambourine", 0.6, a)
+}
+
+// ------------------------------------------------------------------------------------- init
+
+pub fn init_fm() -> Instrument {
+    Instrument::new("Init FM", InstrumentKind::Fm(Fm::default()))
+}
+
+pub fn init_sample() -> Instrument {
+    Instrument::new(
+        "Init Sample (^L to load)",
+        InstrumentKind::Sample(SampleInst::default()),
+    )
+}
+
+/// The whole factory library in display order.
+pub fn factory() -> Vec<Preset> {
+    let list: Vec<(&'static str, Vec<Instrument>)> = vec![
+        (
+            "Keys",
+            vec![
+                dx_piano(),
+                fm_epiano(),
+                tine_piano(),
+                fm_grand(),
+                club_piano(),
+                clav(),
+                drawbar_organ(),
+                synth_pluck(),
+                seq_pluck(),
+                fm_harpsichord(),
+            ],
+        ),
+        (
+            "Bass",
+            vec![
+                analog_bass(),
+                bounce_bass(),
+                ladder_bass(),
+                pulse_bass(),
+                sub_bass(),
+                octave_bass(),
+                fm_bass(),
+                lately_bass(),
+                solid_bass(),
+                slap_bass(),
+            ],
+        ),
+        (
+            "Leads",
+            vec![
+                analog_lead(),
+                night_lead(),
+                anthem_guitar(),
+                space_lead(),
+                ether_lead(),
+                laser_harp(),
+                sync_lead(),
+                square_lead(),
+                supersaw_lead(),
+                fifth_lead(),
+                whistle_lead(),
+            ],
+        ),
+        (
+            "Pads & Strings",
+            vec![
+                analog_pad(),
+                nebula_pad(),
+                phased_strings(),
+                juno_pad(),
+                warm_pad(),
+                string_ensemble(),
+                cinema_strings(),
+                glass_pad(),
+                synth_choir(),
+                sweep_pad(),
+            ],
+        ),
+        (
+            "Brass & Winds",
+            vec![
+                synth_brass(),
+                poly_brass(),
+                jump_brass(),
+                fm_brass(),
+                pan_flute(),
+                shakuhachi(),
+                synth_flute(),
+                synth_oboe(),
+            ],
+        ),
+        (
+            "Bells & Mallets",
+            vec![
+                fm_bell(),
+                tubular_bell(),
+                glockenspiel(),
+                celesta(),
+                crystal(),
+                marimba(),
+                kalimba(),
+            ],
+        ),
+        (
+            "Drums",
+            vec![
+                kick(),
+                snare(),
+                gated_snare(),
+                clap(),
+                hihat(),
+                open_hat(),
+                rimshot(),
+                big_tom(),
+                simmons_tom(),
+            ],
+        ),
+        (
+            "Percussion",
+            vec![
+                cowbell(),
+                claves(),
+                shaker(),
+                tambourine(),
+                timpani(),
+                gong(),
+            ],
+        ),
+        (
+            "Rhythm Composer",
+            vec![
+                kick_808(),
+                punch_kick(),
+                snare_808(),
+                snare_909(),
+                clap_909(),
+                hat_808_closed(),
+                hat_808_open(),
+                hat_909_closed(),
+                ride_909(),
+                crash_909(),
+                tom_808("808 Low Tom", -5),
+                tom_808("808 Mid Tom", 0),
+                tom_808("808 High Tom", 5),
+                conga_808(),
+                rim_909(),
+                maracas_808(),
+                box_kick(),
+                box_snare(),
+                box_tick(),
+                wood_block(),
+            ],
+        ),
+        (
+            "Techno & Rave",
+            vec![
+                acid_303(),
+                acid_square(),
+                hoover(),
+                rave_stab(),
+                reese_bass(),
+                house_organ(),
+                dub_chord(),
+                bleep(),
+                sine_sub(),
+                trance_pluck(),
+                euro_lead(),
+                detroit_strings(),
+                gabber_kick(),
+                minimal_click(),
+            ],
+        ),
+        (
+            "Electro",
+            vec![
+                robot_choir(),
+                robot_voice(),
+                vocoder_lead(),
+                pure_square(),
+                electro_bass(),
+                electro_kick(),
+                electro_snare(),
+                metal_hit(),
+                calculator(),
+            ],
+        ),
+        (
+            "Hits & FX",
+            vec![
+                orchestra_hit(),
+                laser_zap(),
+                scifi_sweep(),
+                noise_riser(),
+                ocean_swell(),
+                wind_sweep(),
+                thunder_drop(),
+            ],
+        ),
+        (
+            "Init",
+            vec![init_synth(), init_fm(), init_sample(), midi_out()],
+        ),
+    ];
+    list.into_iter()
+        .flat_map(|(category, insts)| {
+            insts.into_iter().map(move |mut instrument| {
+                default_sends(category, &mut instrument);
+                Preset {
+                    category,
+                    instrument,
+                }
+            })
+        })
+        .collect()
+}
+
+/// Effect sends that suit each kind of sound; the demo songs set their own.
+fn default_sends(category: &str, i: &mut Instrument) {
+    let (delay, reverb) = match (category, i.name.as_str()) {
+        (_, "Dub Chord") => (0.55, 0.35),
+        (_, "Bleep") => (0.4, 0.2),
+        (_, "Acid Line" | "Acid Square") => (0.2, 0.05),
+        (_, "Space Lead" | "Laser Harp" | "Ether Lead" | "Night Lead" | "Anthem Guitar") => {
+            (0.3, 0.45)
+        }
+        (_, "Phased Strings") => (0.0, 0.3),
+        (_, "Robot Choir" | "Vocoder Lead") => (0.1, 0.3),
+        (_, "Pure Square" | "Calculator Blip") => (0.2, 0.15),
+        (_, "Gong" | "Timpani") => (0.0, 0.4),
+        ("Pads & Strings", _) => (0.0, 0.4),
+        ("Bells & Mallets", _) => (0.15, 0.35),
+        ("Leads", _) => (0.2, 0.25),
+        ("Brass & Winds", _) => (0.05, 0.3),
+        ("Keys", _) => (0.0, 0.2),
+        ("Hits & FX", _) => (0.1, 0.4),
+        ("Techno & Rave", _) => (0.0, 0.15),
+        _ => (0.0, 0.0),
+    };
+    i.delay_send = delay;
+    i.reverb_send = reverb;
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::engine::voice::{BLOCK, Voice};
+
+    /// Every playable factory preset: finite, bounded, audible; and loudness roughly matched.
+    #[test]
+    fn factory_presets_are_sane() {
+        let sr = 48000.0;
+        let lib = factory();
+        assert!(lib.len() >= 80, "only {} presets", lib.len());
+        for cat in CATEGORIES {
+            assert!(
+                lib.iter().any(|p| p.category == cat),
+                "empty category {cat}"
+            );
+        }
+        let mut report = Vec::new();
+        let mut bad: Vec<String> = Vec::new();
+        for p in &lib {
+            let inst = &p.instrument;
+            if !matches!(inst.kind, InstrumentKind::Analog(_) | InstrumentKind::Fm(_)) {
+                continue;
+            }
+            let mut v = Voice::default();
+            v.start(1, inst, 0, 60.0, 0.8, 1);
+            let (mut l, mut r) = ([0.0; BLOCK], [0.0; BLOCK]);
+            let (mut peak, mut sum, mut count, mut best) = (0.0f32, 0.0f32, 0usize, 0.0f32);
+            // 1.5 s held, then released
+            for b in 0..(2.0 * sr / BLOCK as f32) as usize {
+                if b == (1.5 * sr / BLOCK as f32) as usize {
+                    v.release();
+                }
+                v.render(inst, sr, &mut l, &mut r);
+                for i in 0..BLOCK {
+                    let (a, c) = (l[i] * inst.volume, r[i] * inst.volume);
+                    assert!(a.is_finite() && c.is_finite(), "{} not finite", inst.name);
+                    peak = peak.max(a.abs()).max(c.abs());
+                    sum += a * a + c * c;
+                    count += 2;
+                }
+                // loudest 100 ms window
+                if count >= (0.1 * sr) as usize * 2 {
+                    best = best.max((sum / count as f32).sqrt());
+                    sum = 0.0;
+                    count = 0;
+                }
+            }
+            let rms = best;
+            report.push(format!(
+                "{:<18} {:<16} peak {peak:.2} rms {rms:.3}",
+                p.category, inst.name
+            ));
+            if peak >= 1.2 {
+                bad.push(format!("{} too loud: peak {peak}", inst.name));
+            }
+            if peak < 0.1 || rms < 0.01 {
+                bad.push(format!("{} too quiet: peak {peak} rms {rms}", inst.name));
+            }
+        }
+        println!("{}", report.join("\n"));
+        assert!(bad.is_empty(), "{bad:#?}");
+    }
+}
