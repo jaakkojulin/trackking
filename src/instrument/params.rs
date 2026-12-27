@@ -84,6 +84,8 @@ const fn log(min: f32, max: f32, unit: &'static str) -> ParamKind {
 const TIME: ParamKind = log(0.0005, 20.0, "s");
 const HOLD: ParamKind = lin(0.0, 2.0, 0.01, "s");
 const LEVEL: ParamKind = lin(0.0, 1.0, 0.01, "");
+/// frequency divisor of a subharmonic
+const DIVISOR: ParamKind = lin(1.0, 16.0, 1.0, "");
 /// 0 = steady noise
 const NOISE_DECAY: ParamKind = lin(0.0, 2.0, 0.005, "s");
 
@@ -257,6 +259,14 @@ fn analog_params() -> Vec<ParamDef> {
             a.pulse_width
         ),
         pf!(Analog, a, "Sub osc", LEVEL, a.sub_level),
+        pf!(Analog, a, "Subharm 1 div", DIVISOR, a.subharm_div[0]),
+        pf!(Analog, a, "Subharm 1", LEVEL, a.subharm[0]),
+        pf!(Analog, a, "Subharm 2 div", DIVISOR, a.subharm_div[1]),
+        pf!(Analog, a, "Subharm 2", LEVEL, a.subharm[1]),
+        pf!(Analog, a, "Subharm 3 div", DIVISOR, a.subharm_div[2]),
+        pf!(Analog, a, "Subharm 3", LEVEL, a.subharm[2]),
+        pf!(Analog, a, "Subharm 4 div", DIVISOR, a.subharm_div[3]),
+        pf!(Analog, a, "Subharm 4", LEVEL, a.subharm[3]),
         pf!(Analog, a, "Noise", LEVEL, a.noise_level),
         pf!(Analog, a, "Noise decay", NOISE_DECAY, a.noise_decay),
         pf!(Analog, a, "Drive", LEVEL, a.drive),

@@ -18,9 +18,15 @@ the new version's, and the GitHub release takes its notes from it.
 - "Noise decay" for analog instruments: the noise dies away after the note starts, for
   drums that open with a burst of noise.
 - Example song Zero Page: a C64 game tune on three voices, bass and drums sharing one.
+- Subharmonics for analog instruments: up to four tones at osc 1's frequency divided by a whole
+  number (1–16), locked to it, each with its own level, as on the Trautonium and the
+  Subharchord.
+- Subharchord Style presets, after the East German radio studios' subharmonic synthesizer:
+  undertone mixtures, a formant choir, a space bell, a drone, a sci-fi sweep, a bass and an
+  interval-signal blip.
 
-Songs that use the new ring mod or noise decay open in 0.2.2, which plays them without
-those two settings.
+Songs that use the new ring mod, noise decay or subharmonics open in 0.2.2, which plays them
+without those settings.
 
 ## [0.2.2] - 2026-12-28
 

@@ -5,7 +5,7 @@
 use super::presets::*;
 use super::*;
 
-pub const CATEGORIES: [&str; 29] = [
+pub const CATEGORIES: [&str; 30] = [
     "Keys",
     "Bass",
     "Leads",
@@ -33,6 +33,7 @@ pub const CATEGORIES: [&str; 29] = [
     "PPG Wave Style",
     "DX7 Style",
     "SID Style",
+    "Subharchord Style",
     "Hits & FX",
     "Init",
 ];
@@ -2590,6 +2591,18 @@ pub fn factory() -> Vec<Preset> {
             ],
         ),
         (
+            "Subharchord Style",
+            vec![
+                classic::sh_mixture(),
+                classic::sh_choir(),
+                classic::sh_space_bell(),
+                classic::sh_drone(),
+                classic::sh_sweep(),
+                classic::sh_bass(),
+                classic::sh_signal(),
+            ],
+        ),
+        (
             "Hits & FX",
             vec![
                 orchestra_hit(),
@@ -2641,6 +2654,8 @@ fn default_sends(category: &str, i: &mut Instrument) {
         ("SID Style", n) if n.contains("Lead") => (0.15, 0.1),
         ("SID Style", n) if n.contains("Bell") => (0.1, 0.2),
         ("SID Style", _) => (0.0, 0.0),
+        ("Subharchord Style", n) if n.ends_with("Bass") => (0.0, 0.1),
+        ("Subharchord Style", _) => (0.2, 0.45),
         (_, n) if n.ends_with("Bass") => (0.0, 0.05),
         (_, n) if n.contains("Lead") => (0.25, 0.3),
         (_, n) if n.contains("Pad") || n.contains("Strings") => (0.0, 0.45),

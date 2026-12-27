@@ -186,6 +186,9 @@ impl FilterType {
 }
 
 /// Two-oscillator subtractive "analog" synth.
+/// Subharmonic oscillators per analog voice.
+pub const SUBHARMS: usize = 4;
+
 /// `#[serde(default)]` lets songs saved before a field existed still load.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(default)]
@@ -201,6 +204,12 @@ pub struct Analog {
     /// pulse width for square waves, 0.05..0.95
     pub pulse_width: f32,
     pub sub_level: f32,
+    /// Subharmonics, as on the Trautonium and the Subharchord: up to four tones at osc 1's
+    /// frequency divided by a whole number (`subharm_div`, 1..=16), in osc 1's waveform and
+    /// locked to it, each with its own level. Divisors 2, 3, 4, 5 give the undertone series
+    /// an octave, a twelfth, two octaves and two octaves and a major third down.
+    pub subharm_div: [u8; SUBHARMS],
+    pub subharm: [f32; SUBHARMS],
     pub noise_level: f32,
     /// pre-filter saturation 0..1
     pub drive: f32,
@@ -278,6 +287,8 @@ impl Default for Analog {
             osc_mix: 0.5,
             pulse_width: 0.5,
             sub_level: 0.0,
+            subharm_div: [2, 3, 4, 5],
+            subharm: [0.0; SUBHARMS],
             noise_level: 0.0,
             drive: 0.0,
             filter: FilterType::LowPass,

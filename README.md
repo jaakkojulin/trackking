@@ -2,12 +2,12 @@
 
 A music tracker for the terminal, in the spirit of Impulse Tracker, for macOS and Linux.
 
-- Sample, **analog** (with wavetables and chorus), **6-operator FM** (all 32 DX7 algorithms) and
+- Sample, **analog** (with wavetables, subharmonics, ring mod and chorus), **6-operator FM** (all 32 DX7 algorithms) and
   **drum** instruments, plus MIDI Out to drive external synths
 - 200+ factory presets: 80s keys, brass and pads, drum machines and a rock kit, techno, electro,
   and banks in the style of classic synths, from the Jupiter-8, Juno and CS-80 to the OB-X,
-  Prophet-5, Minimoog, PPG Wave, DX7 and the C64's SID. Audition them in place, and save your
-  own.
+  Prophet-5, Minimoog, PPG Wave, DX7, the C64's SID and the Subharchord. Audition them in
+  place, and save your own.
 - IT-style pattern effects, plus `Zxx` filter sweeps; song-wide delay and reverb sends
 - MIDI keyboard input and recording; virtual MIDI ports
 - WAV and FLAC export, or the whole song as a [Csound](https://csound.com) score, from the UI or headless

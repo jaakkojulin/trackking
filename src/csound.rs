@@ -22,7 +22,7 @@ use crate::export::{ExportOptions, Progress, render_recorded};
 use crate::instrument::drum::Drum;
 use crate::instrument::{
     Adsr, Analog, FM_OPS, FilterType, Fm, Instrument, InstrumentKind, LoopMode, MAX_UNISON,
-    SampleInst, Wave, fm_route, wavetable,
+    SUBHARMS, SampleInst, Wave, fm_route, wavetable,
 };
 use crate::song::Song;
 
@@ -590,6 +590,35 @@ fn analog(a: &Analog, sr: f32) -> String {
             );
         }
         let mut v = Vec::new();
+        // subharmonics: osc 1's wave at its frequency over a whole number, from osc 1's
+        // (cross-modulated) rate when that is audio-rate
+        if a.osc1 != Wave::Noise {
+            for j in 0..SUBHARMS {
+                if a.subharm[j] <= 0.0 {
+                    continue;
+                }
+                let div = a.subharm_div[j].max(1) as f32;
+                let var = format!("ash{k}_{j}");
+                if xmod > 0.0 || a.sync {
+                    let _ = writeln!(
+                        s,
+                        "  aphs{k}_{j} phasor acps{k} / {}, {}",
+                        n(div),
+                        n(ph1 / div)
+                    );
+                    s.push_str(&shape(&var, a.osc1, &format!("aphs{k}_{j}"), &seed1));
+                } else {
+                    s.push_str(&vco(
+                        &var,
+                        a.osc1,
+                        &format!("{cps1} / {}", n(div)),
+                        ph1 / div,
+                        &seed1,
+                    ));
+                }
+                v.push(format!("{var} * {}", n(a.subharm[j])));
+            }
+        }
         if need1 {
             v.push(format!("a1_{k} * {}", n(1.0 - a.osc_mix)));
         }

@@ -23,6 +23,11 @@ A two-oscillator subtractive synth:
   neighbouring waves.
 - **Hard sync** of osc 2 to osc 1, with the filter envelope sweeping osc 2's pitch ("Osc2 env").
 - **Cross-mod**: osc 2 frequency-modulates osc 1 at audio rate, for bells and growls.
+- **Subharmonics**: up to four extra tones at osc 1's frequency divided by a whole number
+  ("Subharm 1 div" to "Subharm 4 div", 1–16) in osc 1's waveform, each with a level. They
+  are locked to osc 1, as on the Trautonium and the Subharchord: divisors 2, 3, 4, 5 add the
+  undertone series (an octave, a twelfth, two octaves, and two octaves and a third below),
+  which sounds like a minor chord under the note.
 - **Ring mod**: osc 1 flips sign with osc 2's square, as on the C64's SID chip. With osc 1 on
   triangle and osc 2 at an odd interval it gives metallic bells and gongs.
 - **Noise**, steady or as a burst: "Noise decay" is the time for it to fade 60 dB after the
@@ -88,7 +93,8 @@ The 200+ factory presets are in these categories:
 - **Classic synths**: Jupiter, Juno-6, Alpha Juno, CS-80, Mono/Poly, OB-X, Prophet-5, Minimoog,
   Polysix, JX-8P, Odyssey, Solina, PPG Wave (wavetables), DX7 (six-operator FM) and SID (the
   Commodore 64: pulse leads, filter basses, a chord voice for Jxy arpeggios, ring-mod bells and
-  drums) styles.
+  drums) and Subharchord (the East German radio studios' subharmonic synthesizer: undertone
+  mixtures, a formant choir, bells, drones and sci-fi sweeps) styles.
 - **Init**: plain starting points.
 
 **Ctrl-W** saves the current instrument as a user preset. User presets appear in the picker's

@@ -1,7 +1,8 @@
 //! Presets in the style of classic polysynths: the Juno-6 and Alpha Juno (one DCO, 24 dB
 //! filter, the chorus that makes them), the CS-80 (two detuned layers, slow brassy filters,
 //! delayed vibrato), the Mono/Poly (four VCOs stacked, sync and cross-mod), the OB-X (fat
-//! 12 dB brass), the DX7 (six operators on its own algorithms) and the C64's SID chip.
+//! 12 dB brass), the DX7 (six operators on its own algorithms), the C64's SID chip, and the
+//! Subharchord (subharmonic mixtures through formant filters).
 
 use super::factory::{ana, base, dx, op};
 use super::*;
@@ -1660,5 +1661,169 @@ pub fn sid_hat() -> Instrument {
             vel_sens: 0.4,
             ..base(Wave::Noise, Wave::Noise)
         },
+    )
+}
+
+// ----------------------------------------------------------------------------- Subharchord
+
+/// A Subharchord voice: osc 1 alone, with subharmonics at the given divisors and levels.
+fn subh(divs: [u8; SUBHARMS], levels: [f32; SUBHARMS], a: Analog) -> Analog {
+    Analog {
+        osc_mix: 0.0,
+        subharm_div: divs,
+        subharm: levels,
+        ..a
+    }
+}
+
+/// The main tone with the undertone series under it, as an organ-like mixture.
+pub fn sh_mixture() -> Instrument {
+    ana(
+        "Subharchord Mixture",
+        0.26,
+        subh(
+            [2, 3, 4, 5],
+            [0.6, 0.5, 0.35, 0.3],
+            Analog {
+                cutoff: 1800.0,
+                resonance: 0.3,
+                filter_env_amount: 0.8,
+                filter_env: Adsr::new(0.05, 0.6, 0.5, 0.4),
+                amp_env: Adsr::new(0.02, 0.5, 0.85, 0.4),
+                ..base(Wave::Saw, Wave::Saw)
+            },
+        ),
+    )
+}
+
+/// Narrow pulse with the third and fifth undertones through the formant filter, the vowel
+/// drifting slowly: an unearthly choir.
+pub fn sh_choir() -> Instrument {
+    ana(
+        "Subharchord Choir",
+        0.32,
+        subh(
+            [3, 5, 2, 4],
+            [0.6, 0.45, 0.0, 0.0],
+            Analog {
+                pulse_width: 0.3,
+                filter: FilterType::Formant,
+                vowel: 3.0,
+                resonance: 0.5,
+                lfo_rate: 0.2,
+                lfo_cutoff: 0.6,
+                amp_env: Adsr::new(0.35, 0.5, 0.9, 1.2),
+                ..base(Wave::Square, Wave::Square)
+            },
+        ),
+    )
+}
+
+/// Undertones 3, 5, 7 and 9 on a triangle, struck and left to ring: a strange, minor-
+/// sounding bell.
+pub fn sh_space_bell() -> Instrument {
+    ana(
+        "Subharchord Space Bell",
+        0.34,
+        subh(
+            [3, 5, 7, 9],
+            [0.7, 0.55, 0.45, 0.35],
+            Analog {
+                filter: FilterType::Off,
+                amp_env: Adsr::new(0.001, 2.5, 0.0, 2.0),
+                vel_sens: 0.4,
+                ..base(Wave::Triangle, Wave::Triangle)
+            },
+        ),
+    )
+}
+
+/// A dense undertone drone fading in, a resonant band-pass slowly sweeping through it.
+pub fn sh_drone() -> Instrument {
+    ana(
+        "Subharchord Drone",
+        0.3,
+        subh(
+            [2, 3, 4, 6],
+            [0.7, 0.6, 0.5, 0.4],
+            Analog {
+                filter: FilterType::BandPass,
+                cutoff: 700.0,
+                resonance: 0.6,
+                key_track: 0.3,
+                lfo_rate: 0.07,
+                lfo_cutoff: 1.5,
+                amp_env: Adsr::new(1.5, 1.0, 1.0, 2.5),
+                ..base(Wave::Saw, Wave::Saw)
+            },
+        ),
+    )
+}
+
+/// Falling pitch and a band-pass opening and closing over seconds: the sound of a probe
+/// leaving orbit in a 60s radio play.
+pub fn sh_sweep() -> Instrument {
+    ana(
+        "Subharchord Sci-Fi Sweep",
+        0.32,
+        subh(
+            [2, 3, 5, 7],
+            [0.6, 0.5, 0.4, 0.35],
+            Analog {
+                pulse_width: 0.25,
+                filter: FilterType::BandPass,
+                cutoff: 300.0,
+                resonance: 0.8,
+                filter_env_amount: 3.5,
+                filter_env: Adsr::new(0.8, 2.0, 0.2, 1.5),
+                pitch_env_amount: 12.0,
+                pitch_env_decay: 0.8,
+                amp_env: Adsr::new(0.05, 1.0, 0.8, 1.5),
+                ..base(Wave::Square, Wave::Square)
+            },
+        ),
+    )
+}
+
+/// Sawtooth with its octave and twelfth below, plucked through the low-pass.
+pub fn sh_bass() -> Instrument {
+    ana(
+        "Subharchord Bass",
+        0.36,
+        subh(
+            [2, 3, 4, 5],
+            [0.7, 0.4, 0.0, 0.0],
+            Analog {
+                cutoff: 450.0,
+                resonance: 0.35,
+                filter_env_amount: 2.2,
+                filter_env: Adsr::new(0.002, 0.25, 0.2, 0.1),
+                amp_env: Adsr::new(0.002, 0.4, 0.6, 0.12),
+                key_track: 0.3,
+                ..base(Wave::Saw, Wave::Saw)
+            },
+        ),
+    )
+}
+
+/// A short, ringing blip through a narrow band-pass, like a station's interval signal.
+pub fn sh_signal() -> Instrument {
+    ana(
+        "Subharchord Signal",
+        0.7,
+        subh(
+            [3, 4, 5, 7],
+            [0.5, 0.4, 0.35, 0.3],
+            Analog {
+                pulse_width: 0.4,
+                filter: FilterType::BandPass,
+                cutoff: 1400.0,
+                resonance: 0.65,
+                key_track: 0.6,
+                amp_env: Adsr::new(0.001, 0.35, 0.0, 0.3),
+                vel_sens: 0.3,
+                ..base(Wave::Square, Wave::Square)
+            },
+        ),
     )
 }

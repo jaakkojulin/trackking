@@ -5,8 +5,8 @@ use std::f32::consts::{FRAC_PI_4, PI, SQRT_2, TAU};
 use crate::instrument::drum::Drum;
 use crate::instrument::envelope::Env;
 use crate::instrument::{
-    Analog, FM_OPS, FilterType, Fm, Instrument, InstrumentKind, LoopMode, MAX_UNISON, SampleInst,
-    Wave, fm_route, midi_to_hz,
+    Analog, FM_OPS, FilterType, Fm, Instrument, InstrumentKind, LoopMode, MAX_UNISON, SUBHARMS,
+    SampleInst, Wave, fm_route, midi_to_hz,
 };
 
 pub const BLOCK: usize = 64;
@@ -66,6 +66,8 @@ pub struct Voice {
     phase1: [f32; MAX_UNISON],
     phase2: [f32; MAX_UNISON],
     phase_sub: f32,
+    /// subharmonic phases per unison voice
+    phase_subh: [[f32; SUBHARMS]; MAX_UNISON],
     noise: u32,
     /// filter state per channel (L, R) and stage: [ic1, ic2]
     filt: [[[f32; 2]; 2]; 2],
@@ -259,6 +261,9 @@ impl Voice {
             for k in 0..MAX_UNISON {
                 self.phase1[k] = (k as f32 * 0.379).fract();
                 self.phase2[k] = (k as f32 * 0.613 + 0.25).fract();
+                for (j, ph) in self.phase_subh[k].iter_mut().enumerate() {
+                    *ph = self.phase1[k] / a.subharm_div[j].max(1) as f32;
+                }
             }
             if a.sync {
                 self.phase2 = self.phase1;
@@ -443,6 +448,17 @@ impl Voice {
         // cross-mod index: osc2 swings osc1's frequency by up to ±4× at full depth
         let xmod = a.cross_mod.clamp(0.0, 1.0) * 4.0;
         let ring = a.ring.clamp(0.0, 1.0);
+        // subharmonics in use: (index, divisor, level)
+        let mut subh = [(0usize, 1.0f32, 0.0f32); SUBHARMS];
+        let mut n_subh = 0;
+        if a.osc1 != Wave::Noise {
+            for j in 0..SUBHARMS {
+                if a.subharm[j] > 0.0 {
+                    subh[n_subh] = (j, a.subharm_div[j].max(1) as f32, a.subharm[j]);
+                    n_subh += 1;
+                }
+            }
+        }
         let mut i = 0;
         while i < n {
             let end = (i + SUB).min(n);
@@ -551,7 +567,19 @@ impl Voice {
                     } else {
                         wrap(&mut self.phase2[k], dt2[k]);
                     }
-                    let v = o1 * (1.0 - a.osc_mix) + o2 * a.osc_mix;
+                    let mut v = o1 * (1.0 - a.osc_mix) + o2 * a.osc_mix;
+                    for &(j, div, level) in &subh[..n_subh] {
+                        // divided from osc 1's (possibly cross-modulated) rate
+                        let ph = &mut self.phase_subh[k][j];
+                        let ds = d1 / div;
+                        v += osc(a.osc1, *ph, ds.abs(), pw, wt, &mut self.noise) * level;
+                        *ph += ds;
+                        if *ph >= 1.0 {
+                            *ph -= 1.0;
+                        } else if *ph < 0.0 {
+                            *ph += 1.0;
+                        }
+                    }
                     xl += v * gl[k];
                     xr += v * gr[k];
                 }
@@ -941,5 +969,59 @@ mod tests {
             hp_e < plain_e * 0.1,
             "a 400 Hz high-pass should cut a 65 Hz sine"
         );
+    }
+
+    /// A subharmonic at divisor 3 puts a partial at a third of the note's frequency, and the
+    /// wave repeats every three of the note's periods.
+    #[test]
+    fn subharmonic_divides_the_frequency() {
+        let render = |level: f32| {
+            let inst = Instrument {
+                kind: InstrumentKind::Analog(Analog {
+                    osc1: crate::instrument::Wave::Sine,
+                    osc_mix: 0.0,
+                    filter: crate::instrument::FilterType::Off,
+                    amp_env: crate::instrument::Adsr::new(0.001, 0.1, 1.0, 0.1),
+                    subharm_div: [3, 2, 2, 2],
+                    subharm: [level, 0.0, 0.0, 0.0],
+                    ..Default::default()
+                }),
+                ..Default::default()
+            };
+            let mut v = Voice::default();
+            // A2, 110 Hz: the third subharmonic is at 36.67 Hz
+            v.start(1, &inst, 0, 45.0, 1.0, 1);
+            let (mut l, mut r) = ([0.0; BLOCK], [0.0; BLOCK]);
+            let mut out = Vec::new();
+            for _ in 0..1500 {
+                v.render(&inst, 48000.0, &mut l, &mut r);
+                out.extend_from_slice(&l);
+            }
+            out
+        };
+        // magnitude of one frequency over the second half (past the attack)
+        let mag = |x: &[f32], f: f32| {
+            let x = &x[x.len() / 2..];
+            let (mut re, mut im) = (0.0f64, 0.0f64);
+            for (i, &s) in x.iter().enumerate() {
+                let w = std::f64::consts::TAU * f as f64 * i as f64 / 48000.0;
+                re += s as f64 * w.cos();
+                im += s as f64 * w.sin();
+            }
+            (re * re + im * im).sqrt() / x.len() as f64
+        };
+        let f = 110.0f32;
+        let plain = render(0.0);
+        let with = render(1.0);
+        let (p3, w3, w1) = (mag(&plain, f / 3.0), mag(&with, f / 3.0), mag(&with, f));
+        println!("f/3 without {p3:.4}, with {w3:.4}; f {w1:.4}");
+        assert!(p3 < 0.01 && w3 > 0.2, "no partial at f/3");
+        assert!(w1 > 0.2, "the main tone stays");
+        // locked: the sum repeats after three periods of the main tone
+        let period3 = (3.0 * 48000.0 / f).round() as usize;
+        let a = &with[48000..48000 + 2000];
+        let b = &with[48000 + period3..48000 + period3 + 2000];
+        let err: f32 = a.iter().zip(b).map(|(x, y)| (x - y).abs()).sum::<f32>() / 2000.0;
+        assert!(err < 0.02, "not periodic over three cycles: {err}");
     }
 }
