@@ -17,13 +17,13 @@ jobs:
   licenses:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
       - uses: taiki-e/install-action@v2
         with:
           tool: cargo-about
       - run: cargo about generate about.hbs -o THIRD-PARTY-LICENSES.md
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: third-party-licenses
           path: THIRD-PARTY-LICENSES.md
@@ -33,9 +33,9 @@ jobs:
     strategy:
       matrix:
         include:
-          # macOS: Apple Silicon only
+          # macOS: Apple Silicon only (runs on macOS 11 and newer)
           - target: aarch64-apple-darwin
-            os: macos-14
+            os: macos-26
           # Linux: built on Ubuntu 24.04, so the binaries need glibc 2.39 or newer.
           - target: x86_64-unknown-linux-gnu
             os: ubuntu-24.04
@@ -43,7 +43,7 @@ jobs:
             os: ubuntu-24.04-arm
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0 # tags, for the git-describe version
       - name: Tag matches Cargo.toml
@@ -68,7 +68,7 @@ jobs:
           out=$(target/${{ matrix.target }}/release/trackking --version)
           echo "$out"
           [ "$out" = "trackking ${GITHUB_REF_NAME#v}" ]
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: third-party-licenses
       - name: Package
@@ -82,7 +82,7 @@ jobs:
           tar -C dist -czf "dist/$name.tar.gz" "$name"
           (cd dist && shasum -a 256 "$name.tar.gz" > "$name.tar.gz.sha256")
           cat "dist/$name.tar.gz.sha256"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: dist-${{ matrix.target }}
           path: |
@@ -95,8 +95,8 @@ jobs:
     env:
       TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
         with:
           pattern: dist-*
           path: dist
