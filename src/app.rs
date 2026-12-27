@@ -16,6 +16,7 @@ use ratatui::layout::Rect;
 use rtrb::{Consumer, Producer};
 
 use crate::audio::Audio;
+use crate::config::Prefs;
 use crate::engine::{Command, Engine, Monitor, PlayMode};
 use crate::export::{self, ExportOptions, Format, Progress};
 use crate::instrument::params::params_for;
@@ -26,7 +27,7 @@ use crate::song::{
     self, Cell, MAX_CHANNELS, MAX_INSTRUMENTS, MAX_PATTERNS, MAX_ROWS, NOTE_CUT, NOTE_MAX,
     NOTE_OFF, ORDER_END, ORDER_SKIP, Song, VOL_NONE,
 };
-use crate::ui::theme::Theme;
+use crate::ui::theme::{Theme, ThemeEntry};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Screen {
@@ -286,6 +287,10 @@ pub struct Clip {
 #[derive(Clone, PartialEq, Eq)]
 pub enum SettingItem {
     Header(String),
+    /// index into `App::themes`
+    Theme(usize),
+    /// copy the current theme to an editable file
+    EditTheme,
     AudioDevice(Option<String>),
     MidiIn(String),
     MidiOut(Option<String>),
@@ -312,6 +317,8 @@ pub struct App {
     pub screen: Screen,
     pub modal: Option<Modal>,
     pub theme: Theme,
+    /// built-in and user themes on offer
+    pub themes: Vec<ThemeEntry>,
 
     // pattern editor
     pub cur_pattern: usize,
@@ -396,6 +403,13 @@ impl App {
             screen: Screen::Pattern,
             modal: None,
             theme: Theme::miami_night(),
+            themes: crate::ui::theme::Palette::builtin()
+                .into_iter()
+                .map(|palette| ThemeEntry {
+                    palette,
+                    path: None,
+                })
+                .collect(),
             cur_pattern: 0,
             cur_row: 0,
             cur_ch: 0,
@@ -889,11 +903,116 @@ impl App {
         }));
     }
 
+    /// Rescans theme files and selects `wanted` (or the saved choice, or the default).
+    pub fn init_theme(&mut self, wanted: Option<&str>) {
+        let saved = Prefs::load().theme;
+        let name = wanted
+            .map(str::to_string)
+            .or(saved)
+            .unwrap_or_else(|| crate::ui::theme::DEFAULT_THEME.to_string());
+        self.rescan_themes();
+        if !self.apply_theme(&name) {
+            self.msg(format!(
+                "Unknown theme {name:?}: see F12 Setup for the list"
+            ));
+        }
+    }
+
+    fn rescan_themes(&mut self) {
+        let (themes, problems) = crate::ui::theme::available(&crate::ui::theme::themes_dir());
+        self.themes = themes;
+        if let Some(p) = problems.first() {
+            let more = if problems.len() > 1 {
+                format!(" (+{} more)", problems.len() - 1)
+            } else {
+                String::new()
+            };
+            self.msg(format!("Theme file: {p}{more}"));
+        }
+    }
+
+    /// Switches to the named theme (case-insensitive); false if there is none.
+    pub fn apply_theme(&mut self, name: &str) -> bool {
+        match self
+            .themes
+            .iter()
+            .find(|t| t.palette.name.eq_ignore_ascii_case(name))
+        {
+            Some(t) => {
+                self.theme = Theme::from_palette(&t.palette);
+                true
+            }
+            None => false,
+        }
+    }
+
+    fn choose_theme(&mut self, i: usize) {
+        let Some(t) = self.themes.get(i) else { return };
+        let name = t.palette.name.clone();
+        self.apply_theme(&name);
+        let prefs = Prefs {
+            theme: Some(name.clone()),
+        };
+        match prefs.save() {
+            Ok(()) => self.msg(format!("Theme: {name}")),
+            Err(e) => self.msg(format!("Theme {name} (not saved: {e})")),
+        }
+    }
+
+    /// Writes the current theme to the themes folder so its colours can be edited.
+    fn edit_theme_file(&mut self) {
+        let Some(cur) = self
+            .themes
+            .iter()
+            .find(|t| t.palette.name == self.theme.name)
+            .cloned()
+        else {
+            return;
+        };
+        if let Some(path) = &cur.path {
+            return self.msg(format!(
+                "Edit {} then press r here to reload",
+                path.display()
+            ));
+        }
+        let dir = crate::ui::theme::themes_dir();
+        let mut p = cur.palette.clone();
+        p.name = format!("{} custom", p.name);
+        let path = dir.join(format!("{}.theme", sanitize_filename(&p.name)));
+        if path.exists() {
+            return self.msg(format!(
+                "{} exists: edit it, then press r here to reload",
+                path.display()
+            ));
+        }
+        let res = std::fs::create_dir_all(&dir).and_then(|_| std::fs::write(&path, p.to_file()));
+        match res {
+            Err(e) => self.msg(format!("Can't write {}: {e}", path.display())),
+            Ok(()) => {
+                self.rescan_themes();
+                if let Some(i) = self.themes.iter().position(|t| t.palette.name == p.name) {
+                    self.choose_theme(i);
+                }
+                self.refresh_settings();
+                self.msg(format!(
+                    "Wrote {}: edit the colours, then press r here to reload",
+                    path.display()
+                ));
+            }
+        }
+    }
+
     pub fn refresh_settings(&mut self) {
-        let mut items = vec![
+        let mut items = vec![SettingItem::Header(format!(
+            "Theme (own themes: {})",
+            crate::ui::theme::themes_dir().display()
+        ))];
+        items.extend((0..self.themes.len()).map(SettingItem::Theme));
+        items.push(SettingItem::EditTheme);
+        items.extend([
             SettingItem::Header(format!("Audio output ({})", self.audio.host_name)),
             SettingItem::AudioDevice(None),
-        ];
+        ]);
         for d in crate::audio::output_device_names() {
             items.push(SettingItem::AudioDevice(Some(d)));
         }
@@ -2162,12 +2281,22 @@ impl App {
                 }
             }
             KeyCode::Char('r') => {
+                let name = self.theme.name.clone();
+                self.message = None;
+                self.rescan_themes();
+                if !self.apply_theme(&name) {
+                    self.apply_theme(crate::ui::theme::DEFAULT_THEME);
+                }
                 self.refresh_settings();
-                self.msg("Device lists refreshed");
+                if self.message.is_none() {
+                    self.msg("Device lists and themes reloaded");
+                }
             }
             KeyCode::Enter | KeyCode::Char(' ') => {
                 let item = self.settings_items[self.settings_cursor].clone();
                 match item {
+                    SettingItem::Theme(i) => self.choose_theme(i),
+                    SettingItem::EditTheme => self.edit_theme_file(),
                     SettingItem::AudioDevice(d) => {
                         match self.audio.start(d.as_deref()) {
                             Ok(()) => {

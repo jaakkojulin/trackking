@@ -2,6 +2,7 @@
 
 mod app;
 mod audio;
+mod config;
 mod engine;
 mod export;
 mod instrument;
@@ -39,10 +40,32 @@ struct Cli {
     /// Bit depth for --render (16, 24; WAV also 32 = float)
     #[arg(long, default_value_t = 24)]
     bits: u16,
+    /// Colour theme to use (remembered once chosen in F12 Setup)
+    #[arg(long, value_name = "NAME")]
+    theme: Option<String>,
+    /// List the available colour themes and exit
+    #[arg(long)]
+    list_themes: bool,
 }
 
 fn main() -> Result<()> {
     let cli = Cli::parse();
+
+    if cli.list_themes {
+        let dir = ui::theme::themes_dir();
+        let (themes, problems) = ui::theme::available(&dir);
+        for t in &themes {
+            match &t.path {
+                Some(p) => println!("{}  ({})", t.palette.name, p.display()),
+                None => println!("{}", t.palette.name),
+            }
+        }
+        for p in problems {
+            eprintln!("warning: {p}");
+        }
+        println!("\nOwn themes go in {} as *.theme files.", dir.display());
+        return Ok(());
+    }
 
     let (song, path) = match &cli.file {
         Some(p) if p.exists() => (
@@ -72,11 +95,12 @@ fn main() -> Result<()> {
         return Ok(());
     }
 
-    run_tui(song, path)
+    run_tui(song, path, cli.theme.as_deref())
 }
 
-fn run_tui(song: song::Song, path: Option<PathBuf>) -> Result<()> {
+fn run_tui(song: song::Song, path: Option<PathBuf>, theme: Option<&str>) -> Result<()> {
     let mut app = app::build(song, path);
+    app.init_theme(theme);
     let mut terminal = ratatui::try_init().context("initialising terminal")?;
     let enhanced = supports_keyboard_enhancement().unwrap_or(false);
     if enhanced {

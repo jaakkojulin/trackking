@@ -58,6 +58,54 @@ pub fn draw(buf: &mut Buffer, app: &App, area: Rect) {
                 );
                 continue;
             }
+            SettingItem::Theme(ti) => {
+                let entry = &app.themes[*ti];
+                let p = &entry.palette;
+                let text = format!(
+                    "{} {:<22}{}",
+                    radio(p.name == t.name),
+                    p.name,
+                    if entry.path.is_some() { "(own)" } else { "" }
+                );
+                fill(buf, Rect::new(r.x + 2, y, r.width - 4, 1), style);
+                put(buf, r.x + 3, y, &text, style, r.right() - 2);
+                // a strip of the theme's own colours
+                let sx = r.x + 3 + 32;
+                for (k, role) in [
+                    "bg",
+                    "panel",
+                    "text",
+                    "note",
+                    "inst",
+                    "vol",
+                    "fx",
+                    "accent",
+                    "accent2",
+                    "peak",
+                    "cursor_bg",
+                ]
+                .iter()
+                .enumerate()
+                {
+                    let x = sx + k as u16 * 2;
+                    if x + 2 >= r.right() - 2 {
+                        break;
+                    }
+                    let c = t.color(p.get(role).unwrap_or(crate::ui::theme::Rgb(0, 0, 0)));
+                    put(
+                        buf,
+                        x,
+                        y,
+                        "██",
+                        Style::default().fg(c).bg(t.panel),
+                        r.right() - 2,
+                    );
+                }
+                continue;
+            }
+            SettingItem::EditTheme => {
+                "    Copy the current theme to a file to edit its colours…".to_string()
+            }
             SettingItem::AudioDevice(None) => {
                 format!("{} System default", radio(false))
             }
@@ -102,7 +150,7 @@ pub fn draw(buf: &mut Buffer, app: &App, area: Rect) {
     );
     let err = app.audio.error.clone().unwrap_or_default();
     let line = if err.is_empty() {
-        "↑↓ select · Enter/Space apply · r refresh device lists".to_string()
+        "↑↓ select · Enter/Space apply · r reload device lists and theme files".to_string()
     } else {
         format!("Audio error: {err}")
     };
@@ -112,7 +160,7 @@ pub fn draw(buf: &mut Buffer, app: &App, area: Rect) {
         r.bottom() - 1,
         &line,
         Style::default()
-            .fg(if err.is_empty() { t.dim } else { t.yellow })
+            .fg(if err.is_empty() { t.dim } else { t.peak })
             .bg(t.panel),
         r.right(),
     );

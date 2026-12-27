@@ -97,7 +97,7 @@ pub fn draw(buf: &mut Buffer, app: &App, area: Rect) {
                     x + 1,
                     y,
                     k,
-                    Style::default().fg(t.cyan).bg(t.panel),
+                    Style::default().fg(t.accent2).bg(t.panel),
                     x + half,
                 );
                 put(buf, x + 1 + key_w, y, d, t.panel_style(), x + half - 1);

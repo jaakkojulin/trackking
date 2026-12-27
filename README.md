@@ -1,6 +1,7 @@
 # Trackking
 
-A terminal music tracker in the spirit of Impulse Tracker, in a neon **Miami Night** colour scheme.
+A terminal music tracker in the spirit of Impulse Tracker, in a neon **Miami Night** colour scheme
+(or one of five other built-in themes, or your own).
 
 - **Instruments**: samples (WAV/FLAC/OGG/MP3/AIFF, loops, AHDSR envelope), a 2-oscillator **analog** synth
   (PolyBLEP saw/square/tri/sine/noise, up to 7-voice unison with stereo spread, hard sync, sub-osc,
@@ -77,6 +78,27 @@ git tag -a v0.2.0 -m "Trackking 0.2.0" && git push --follow-tags
 
 Press F1 in the app for the full list.
 
+### Themes
+
+Pick a theme in **F12 Setup** (Enter applies it; the choice is remembered). Built in: Miami Night,
+DOS Blue, Amber CRT, Green Phosphor, Arctic and Paper (light). `trackking --theme Arctic` picks one
+for a session, and `trackking --list-themes` lists them all.
+
+To make your own, choose *Copy the current theme to a file…* in Setup. It writes an editable
+`.theme` file listing every colour role with a comment saying what it paints. Edit it, then press
+`r` in Setup to reload. Theme files live in `themes/` in the config folder (`~/Library/Application
+Support/trackking` on macOS, `~/.config/trackking` on Linux, or `$TRACKKING_CONFIG`):
+
+```text
+name = Midnight Mint
+base = Arctic          # start from a built-in theme; roles left out keep its colours
+accent = #3dffb0
+cursor_bg = #3dffb0
+note = #a0fff0
+```
+
+A file using a built-in theme's name replaces that theme.
+
 ### Mouse
 
 Everything works from the keyboard, and the mouse works too:
@@ -112,5 +134,5 @@ src/
   audio.rs     cpal output stream
   midi.rs      midir input/output + virtual ports
   export.rs    offline render → WAV / FLAC (shares the engine with playback)
-  ui/          ratatui screens + Miami Night theme
+  ui/          ratatui screens + colour themes
 ```

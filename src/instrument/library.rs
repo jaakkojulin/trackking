@@ -31,17 +31,7 @@ pub fn dir() -> PathBuf {
     if let Some(d) = std::env::var_os("TRACKKING_PRESETS") {
         return PathBuf::from(d);
     }
-    let home = std::env::var_os("HOME")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from("."));
-    let base = if cfg!(target_os = "macos") {
-        home.join("Library/Application Support")
-    } else {
-        std::env::var_os("XDG_CONFIG_HOME")
-            .map(PathBuf::from)
-            .unwrap_or_else(|| home.join(".config"))
-    };
-    base.join("trackking").join("presets")
+    crate::config::config_dir().join("presets")
 }
 
 fn file_stem(name: &str) -> String {

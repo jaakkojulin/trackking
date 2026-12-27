@@ -199,7 +199,7 @@ pub fn draw(f: &mut Frame, app: &mut App, area: Rect) {
         ),
     };
     let g = bevel(buf, gbox_area, t, Some(&title));
-    let (pink, cyan, purple) = (t.accent, t.cyan, t.fx);
+    let (pink, cyan, purple) = (t.accent, t.accent2, t.fx);
     if let Some(e) = env {
         // segment widths on a compressed time scale
         let w = |s: f32| (1.0 + s * 8.0).ln() as f64 + 0.05;
@@ -343,8 +343,8 @@ fn tag_color(t: &super::theme::Theme, k: &InstrumentKind) -> ratatui::style::Col
     match k {
         InstrumentKind::Empty => t.dim,
         InstrumentKind::Sample(_) => t.vol,
-        InstrumentKind::Analog(_) => t.cyan,
+        InstrumentKind::Analog(_) => t.accent2,
         InstrumentKind::Fm(_) => t.fx,
-        InstrumentKind::MidiOut(_) => t.yellow,
+        InstrumentKind::MidiOut(_) => t.peak,
     }
 }

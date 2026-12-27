@@ -1,4 +1,4 @@
-//! Terminal UI rendering (Impulse Tracker layout, Miami Night colours).
+//! Terminal UI rendering (Impulse Tracker layout, themable colours).
 
 mod help;
 mod instruments;
@@ -139,7 +139,7 @@ fn draw_header(f: &mut Frame, app: &App, area: Rect) {
         buf,
         1,
         0,
-        "Miami Night",
+        &app.theme.name,
         Style::default().fg(t.dim).bg(t.panel),
         area.width,
     );
@@ -290,8 +290,8 @@ fn draw_header(f: &mut Frame, app: &App, area: Rect) {
     );
     let state = match m.mode {
         PlayMode::Stopped => ("STOP", t.dim),
-        PlayMode::Song => ("PLAY SONG", t.cyan),
-        PlayMode::Pattern => ("PLAY PATT", t.cyan),
+        PlayMode::Song => ("PLAY SONG", t.accent2),
+        PlayMode::Pattern => ("PLAY PATT", t.accent2),
     };
     put(
         buf,
@@ -323,7 +323,7 @@ fn draw_header(f: &mut Frame, app: &App, area: Rect) {
             col2 + 18,
             y + 3,
             "FOLLOW",
-            Style::default().fg(t.cyan).bg(t.panel),
+            Style::default().fg(t.accent2).bg(t.panel),
             mx,
         );
     }
@@ -336,7 +336,7 @@ fn draw_header(f: &mut Frame, app: &App, area: Rect) {
         scope_box.height.saturating_sub(2),
     );
     let pts: Vec<f32> = m.scope.to_vec();
-    let (cyan, pink, yellow) = (t.cyan, t.accent, t.yellow);
+    let (cyan, pink, yellow) = (t.accent2, t.accent, t.peak);
     let w = scope_area.width as usize * 2;
     Canvas::default()
         .background_color(t.panel)
@@ -436,7 +436,7 @@ fn draw_footer(buf: &mut Buffer, app: &App, area: Rect) {
             k,
             Style::default()
                 .fg(t.panel)
-                .bg(if active { t.cyan } else { t.accent }),
+                .bg(if active { t.accent2 } else { t.accent }),
             area.right(),
         );
         let fkey = match scr {
@@ -459,7 +459,7 @@ fn draw_footer(buf: &mut Buffer, app: &App, area: Rect) {
             area.y,
             &s,
             Style::default()
-                .fg(if active { t.cyan } else { t.text })
+                .fg(if active { t.accent2 } else { t.text })
                 .bg(t.panel),
             area.right(),
         );
@@ -494,7 +494,7 @@ fn draw_footer(buf: &mut Buffer, app: &App, area: Rect) {
             area.y,
             m,
             Style::default()
-                .fg(t.yellow)
+                .fg(t.peak)
                 .bg(t.panel)
                 .add_modifier(Modifier::BOLD),
             area.right(),
@@ -626,7 +626,7 @@ fn draw_modal(buf: &mut Buffer, app: &App, area: Rect) {
                 r.x + 1,
                 r.y + 1,
                 &shown,
-                Style::default().fg(t.cyan).bg(t.bg),
+                Style::default().fg(t.accent2).bg(t.bg),
                 r.right() - 1,
             );
             hint(
@@ -702,7 +702,7 @@ fn draw_modal(buf: &mut Buffer, app: &App, area: Rect) {
                 let st = if i == p.cursor {
                     sel
                 } else {
-                    Style::default().fg(t.cyan).bg(t.panel)
+                    Style::default().fg(t.accent2).bg(t.panel)
                 };
                 fill(buf, Rect::new(lx, y, 26, 1), st);
                 put(buf, lx + 1, y, n, st, lx + 26);
@@ -829,7 +829,7 @@ fn draw_modal(buf: &mut Buffer, app: &App, area: Rect) {
                 } else if *is_dir {
                     Style::default().fg(t.fx).bg(t.panel)
                 } else {
-                    Style::default().fg(t.cyan).bg(t.panel)
+                    Style::default().fg(t.accent2).bg(t.panel)
                 };
                 fill(buf, Rect::new(r.x + 1, y, r.width - 2, 1), style);
                 put(buf, r.x + 2, y, &label, style, r.right() - 1);
@@ -1185,5 +1185,63 @@ mod tests {
         let cancel = find_hit(&app, |z| *z == Zone::Key(KeyCode::Esc, KeyModifiers::NONE)).rect;
         mouse(&mut app, down, cancel.x, cancel.y);
         assert!(app.modal.is_none() && !app.quit);
+    }
+
+    #[test]
+    fn themes_switch_save_and_reload_from_setup() {
+        use crate::app::SettingItem;
+        let cfg = std::env::temp_dir().join(format!("tkk-config-{}", std::process::id()));
+        // SAFETY: the only test that sets TRACKKING_CONFIG
+        unsafe { std::env::set_var("TRACKKING_CONFIG", &cfg) };
+        let mut app = app::build(crate::song::Song::new(), None);
+        app.init_theme(None);
+        assert_eq!(app.theme.name, "Miami Night");
+        app.screen = Screen::Settings;
+        app.refresh_settings();
+        let key = |c| KeyEvent::new(c, KeyModifiers::NONE);
+        app.settings_cursor = app
+            .settings_items
+            .iter()
+            .position(|it| {
+                matches!(it, SettingItem::Theme(i) if app.themes[*i].palette.name == "Amber CRT")
+            })
+            .unwrap();
+        app.on_key(key(KeyCode::Enter));
+        assert_eq!(app.theme.name, "Amber CRT");
+        let saved = std::fs::read_to_string(cfg.join("settings.conf")).unwrap();
+        assert!(saved.contains("theme = Amber CRT"), "{saved}");
+
+        // copy to an editable file, edit it, reload with r
+        app.settings_cursor = app
+            .settings_items
+            .iter()
+            .position(|it| matches!(it, SettingItem::EditTheme))
+            .unwrap();
+        app.on_key(key(KeyCode::Enter));
+        assert_eq!(app.theme.name, "Amber CRT custom");
+        let file = cfg.join("themes").join("Amber_CRT_custom.theme");
+        let text = std::fs::read_to_string(&file).unwrap();
+        std::fs::write(
+            &file,
+            text.replace("accent     = #ffaa00", "accent = #00ff00"),
+        )
+        .unwrap();
+        app.on_key(key(KeyCode::Char('r')));
+        assert_eq!(
+            app.theme.accent,
+            app.theme.color(super::theme::Rgb(0, 255, 0))
+        );
+
+        let mut term = Terminal::new(TestBackend::new(150, 46)).unwrap();
+        term.draw(|f| super::draw(f, &mut app)).unwrap();
+        let text = dump(&term);
+        assert!(
+            text.contains("Amber CRT custom") && text.contains("(own)") && text.contains("Paper")
+        );
+        // a fresh start picks the saved theme
+        let mut again = app::build(crate::song::Song::new(), None);
+        again.init_theme(None);
+        assert_eq!(again.theme.name, "Amber CRT custom");
+        std::fs::remove_dir_all(&cfg).ok();
     }
 }

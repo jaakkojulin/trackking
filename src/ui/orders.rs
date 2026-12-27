@@ -41,7 +41,7 @@ pub fn draw(buf: &mut Buffer, app: &App, area: Rect) {
         let style = if selected && app.order_focus == Focus::Left {
             t.cursor()
         } else if playing_order == Some(i) {
-            Style::default().fg(t.cyan).bg(t.play_bg)
+            Style::default().fg(t.accent2).bg(t.play_bg)
         } else {
             t.panel_style()
         };
