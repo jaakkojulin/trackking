@@ -9,6 +9,8 @@ the new version's, and the GitHub release takes its notes from it.
 
 ## [Unreleased]
 
+## [0.2.2] - 2026-12-28
+
 ### Added
 
 - Classic-synth preset banks in the style of the Juno-6, Alpha Juno, CS-80, Mono/Poly, OB-X,
@@ -70,7 +72,8 @@ the new version's, and the GitHub release takes its notes from it.
 - First release: an Impulse Tracker style terminal tracker with sample, analog, FM and MIDI
   out instruments, an effects send bus, its own `.tkk` song format, and WAV and FLAC export.
 
-[Unreleased]: https://github.com/jaakkojulin/trackking/compare/v0.2.1...HEAD
+[Unreleased]: https://github.com/jaakkojulin/trackking/compare/v0.2.2...HEAD
+[0.2.2]: https://github.com/jaakkojulin/trackking/compare/v0.2.1...v0.2.2
 [0.2.1]: https://github.com/jaakkojulin/trackking/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/jaakkojulin/trackking/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/jaakkojulin/trackking/releases/tag/v0.1.0
