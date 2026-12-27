@@ -95,21 +95,40 @@ pub fn draw(buf: &mut Buffer, app: &App, area: Rect) {
         t,
         Some("Song settings"),
     );
+    let help: [&str; 4] = if r.width >= 80 {
+        [
+            "Order list: digits = pattern number, ◂▸ ±1, + = skip (+++), - = end (---)",
+            "Ins/Del insert/delete, n = next unused pattern, Enter = edit pattern",
+            "Tab switches panel · settings: ◂▸ adjust, Shift = ×10, Enter edits name",
+            "Channel volume/pan apply to the pattern cursor's channel",
+        ]
+    } else {
+        [
+            "Orders: digits pattern · ◂▸ ±1 · + skip · - end",
+            "Ins/Del insert/delete · n next unused · Enter edit",
+            "Tab panel · ◂▸ adjust, ⇧ ×10 · Enter edits name",
+            "Channel vol/pan: the pattern cursor's channel",
+        ]
+    };
+    let fields = App::SONG_FIELDS.len();
+    let inner = r.height.saturating_sub(1) as usize;
+    // the key notes only when everything fits; otherwise the field list scrolls
+    let show_help = inner >= fields + 1 + help.len();
+    let rows = inner.min(fields);
+    let top = app
+        .song_field
+        .saturating_sub(rows.saturating_sub(1))
+        .min(fields - rows);
     hit(
         app,
-        Rect::new(
-            r.x,
-            r.y + 1,
-            r.width,
-            (App::SONG_FIELDS.len() as u16).min(r.height.saturating_sub(1)),
-        ),
-        Zone::SongField { value_x: r.x + 20 },
+        Rect::new(r.x, r.y + 1, r.width, rows as u16),
+        Zone::SongField {
+            top,
+            value_x: r.x + 20,
+        },
     );
-    for (i, name) in App::SONG_FIELDS.iter().enumerate() {
-        let y = r.y + 1 + i as u16;
-        if y >= r.bottom() {
-            break;
-        }
+    for (i, name) in App::SONG_FIELDS.iter().enumerate().skip(top).take(rows) {
+        let y = r.y + 1 + (i - top) as u16;
         let selected = i == app.song_field && app.order_focus == Focus::Right;
         put(
             buf,
@@ -123,13 +142,20 @@ pub fn draw(buf: &mut Buffer, app: &App, area: Rect) {
         let shown = if i == 0 { v } else { format!("◂ {v} ▸") };
         put(buf, r.x + 20, y, &shown, t.value(), r.right());
     }
-    let help = [
-        "Order list: digits = pattern number, ◂▸ ±1, + = skip (+++), - = end (---)",
-        "Ins/Del insert/delete, n = next unused pattern, Enter = edit pattern",
-        "Tab switches panel · settings: ◂▸ adjust, Shift = ×10, Enter edits name",
-        "Channel volume/pan apply to the pattern cursor's channel",
-    ];
-    for (i, h) in help.iter().enumerate() {
+    if top > 0 {
+        put(buf, r.right() - 2, r.y + 1, "↑", t.label(), r.right());
+    }
+    if top + rows < fields {
+        put(
+            buf,
+            r.right() - 2,
+            r.y + rows as u16,
+            "↓",
+            t.label(),
+            r.right(),
+        );
+    }
+    for (i, h) in help.iter().enumerate().filter(|_| show_help) {
         let y = r.bottom().saturating_sub(help.len() as u16 - i as u16);
         put(
             buf,

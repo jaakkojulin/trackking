@@ -21,7 +21,7 @@ Press **F1** in the app for this list on screen.
 |---|---|
 | Ctrl-S · F10 | Save · Save as |
 | Ctrl-O · F9 | Load song |
-| Ctrl-E | Export WAV / FLAC |
+| Ctrl-E | Export WAV, FLAC or a Csound score (.csd) |
 | Ctrl-N · Ctrl-Q | New song · Quit |
 | Ctrl-Z · Ctrl-Y | Undo · Redo |
 | Ctrl-B | Preset picker for the current instrument slot (any screen) |

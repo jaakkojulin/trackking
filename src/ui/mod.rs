@@ -93,10 +93,19 @@ pub fn draw(f: &mut Frame, app: &mut App) {
         );
         return;
     }
-    let header = Rect::new(0, 0, area.width, 8);
-    let body = Rect::new(0, 8, area.width, area.height - 9);
+    // The full header (audio/MIDI status, scope, VU meters) needs about 140 columns; smaller
+    // terminals get a three-line header with just the song and transport state.
+    let compact = area.width < 140 || area.height < 32;
+    let head_h = if compact { 6 } else { 8 };
+    let header = Rect::new(0, 0, area.width, head_h);
+    let body = Rect::new(0, head_h, area.width, area.height - head_h - 1);
     let footer = Rect::new(0, area.height - 1, area.width, 1);
-    draw_header(f, app, header);
+    draw_title(f.buffer_mut(), app, area.width);
+    if compact {
+        draw_header_compact(f.buffer_mut(), app, header);
+    } else {
+        draw_header(f, app, header);
+    }
     match app.screen {
         Screen::Pattern => pattern::draw(f.buffer_mut(), app, body),
         Screen::Instruments => instruments::draw(f, app, body),
@@ -111,10 +120,10 @@ pub fn draw(f: &mut Frame, app: &mut App) {
     }
 }
 
-fn draw_header(f: &mut Frame, app: &App, area: Rect) {
+/// Title bar: theme name, neon-gradient title, version.
+fn draw_title(buf: &mut Buffer, app: &App, width: u16) {
     let t = &app.theme;
-    let buf = f.buffer_mut();
-    // title bar with neon gradient
+    let area = Rect::new(0, 0, width, 1);
     fill(
         buf,
         Rect::new(0, 0, area.width, 1),
@@ -152,7 +161,162 @@ fn draw_header(f: &mut Frame, app: &App, area: Rect) {
         Style::default().fg(t.dim).bg(t.panel),
         area.width,
     );
+}
 
+/// Position, play state, octave and step, as shown in both header layouts.
+struct Transport {
+    playing: bool,
+    order: String,
+    pattern: String,
+    row: String,
+    tempo: String,
+    speed: String,
+    state: (&'static str, ratatui::style::Color),
+}
+
+fn transport(app: &App) -> Transport {
+    let m = &app.mon;
+    let playing = m.mode != PlayMode::Stopped;
+    let nord = app.song.orders.len();
+    let (ord, pat, row) = if playing {
+        (m.order, m.pattern, m.row)
+    } else {
+        (app.order_cursor, app.cur_pattern, app.cur_row)
+    };
+    let rows = app.song.patterns.get(pat).map(|p| p.rows).unwrap_or(64);
+    Transport {
+        playing,
+        order: format!("{:03}/{:03}", ord, nord.saturating_sub(1)),
+        pattern: format!("{pat:03}"),
+        row: format!("{:03}/{:03}", row, rows - 1),
+        tempo: format!("{:3}", if playing { m.tempo } else { app.song.tempo }),
+        speed: format!("{:2}", if playing { m.speed } else { app.song.speed }),
+        state: match m.mode {
+            PlayMode::Stopped => ("STOP", app.theme.dim),
+            PlayMode::Song => ("PLAY SONG", app.theme.accent2),
+            PlayMode::Pattern => ("PLAY PATT", app.theme.accent2),
+        },
+    }
+}
+
+/// STOP/PLAY, EDIT, FOLLOW and the elapsed time on one line from `x`.
+fn draw_state_line(buf: &mut Buffer, app: &App, tr: &Transport, x: u16, y: u16, mx: u16) {
+    let t = &app.theme;
+    put(
+        buf,
+        x,
+        y,
+        tr.state.0,
+        Style::default()
+            .fg(tr.state.1)
+            .bg(t.panel)
+            .add_modifier(Modifier::BOLD),
+        mx,
+    );
+    if app.edit_mode {
+        put(
+            buf,
+            x + 11,
+            y,
+            " EDIT ",
+            Style::default()
+                .fg(t.panel)
+                .bg(t.accent)
+                .add_modifier(Modifier::BOLD),
+            mx,
+        );
+    }
+    if app.follow {
+        put(
+            buf,
+            x + 18,
+            y,
+            "FOLLOW",
+            Style::default().fg(t.accent2).bg(t.panel),
+            mx,
+        );
+    }
+    // elapsed play time; stays (dimmed) after stopping
+    if tr.playing || app.mon.elapsed > 0.0 {
+        put(
+            buf,
+            x + 26,
+            y,
+            &format_time(app.mon.elapsed),
+            if tr.playing {
+                t.value()
+            } else {
+                Style::default().fg(t.dim).bg(t.panel)
+            },
+            mx,
+        );
+    }
+}
+
+/// Song, instrument and file on the left; position, tempo and play state on the right.
+fn draw_header_compact(buf: &mut Buffer, app: &App, area: Rect) {
+    let t = &app.theme;
+    let info = bevel(buf, Rect::new(0, 1, area.width, area.height - 1), t, None);
+    let (lab, val, txt) = (t.label(), t.value(), t.panel_style());
+    let mx = info.right();
+    let col2 = info.right().saturating_sub(35).max(info.x + 30);
+    let y = info.y;
+    put(buf, info.x + 1, y, "Song", lab, mx);
+    put(buf, info.x + 7, y, &app.song.name, val, col2 - 1);
+    put(buf, info.x + 1, y + 1, "Instr", lab, mx);
+    let iname = app
+        .song
+        .instrument(app.cur_inst)
+        .map(|i| format!("{:02} {} {}", app.cur_inst, i.type_tag(), i.name))
+        .unwrap_or_default();
+    put(
+        buf,
+        info.x + 7,
+        y + 1,
+        &iname,
+        Style::default().fg(t.inst).bg(t.panel),
+        col2 - 1,
+    );
+    put(buf, info.x + 1, y + 2, "File", lab, mx);
+    let file = app
+        .path
+        .as_ref()
+        .and_then(|p| p.file_name())
+        .map(|p| p.to_string_lossy().into_owned())
+        .unwrap_or_else(|| "(unsaved)".into());
+    put(
+        buf,
+        info.x + 7,
+        y + 2,
+        &format!("{}{}", file, if app.dirty { " *" } else { "" }),
+        txt,
+        col2 - 1,
+    );
+    let tr = transport(app);
+    for (dx, dy, s, style) in [
+        (0, 0, "Order", lab),
+        (6, 0, tr.order.as_str(), val),
+        (14, 0, "Pat", lab),
+        (18, 0, tr.pattern.as_str(), val),
+        (22, 0, "Row", lab),
+        (26, 0, tr.row.as_str(), val),
+        (0, 1, "Tempo", lab),
+        (6, 1, tr.tempo.as_str(), val),
+        (10, 1, "Speed", lab),
+        (16, 1, tr.speed.as_str(), val),
+        (19, 1, "Oct", lab),
+        (25, 1, "Step", lab),
+    ] {
+        put(buf, col2 + dx, y + dy, s, style, mx);
+    }
+    put(buf, col2 + 23, y + 1, &app.octave.to_string(), val, mx);
+    put(buf, col2 + 30, y + 1, &app.edit_step.to_string(), val, mx);
+    draw_state_line(buf, app, &tr, col2, y + 2, mx);
+}
+
+fn draw_header(f: &mut Frame, app: &App, area: Rect) {
+    let t = &app.theme;
+    let buf = f.buffer_mut();
     let scope_w = 42.min(area.width / 3);
     let info = bevel(buf, Rect::new(0, 1, area.width - scope_w, 7), t, None);
     let scope_box = bevel(buf, Rect::new(area.width - scope_w, 1, scope_w, 7), t, None);
@@ -229,52 +393,17 @@ fn draw_header(f: &mut Frame, app: &App, area: Rect) {
     put(buf, info.x + 8, y + 4, &midi, txt, mx);
 
     // column 2: position
-    let playing = m.mode != PlayMode::Stopped;
-    let nord = app.song.orders.len();
-    let (ord, pat, row) = if playing {
-        (m.order, m.pattern, m.row)
-    } else {
-        (app.order_cursor, app.cur_pattern, app.cur_row)
-    };
-    let rows = app.song.patterns.get(pat).map(|p| p.rows).unwrap_or(64);
+    let tr = transport(app);
     put(buf, col2, y, "Order", lab, mx);
-    put(
-        buf,
-        col2 + 7,
-        y,
-        &format!("{:03}/{:03}", ord, nord.saturating_sub(1)),
-        val,
-        mx,
-    );
+    put(buf, col2 + 7, y, &tr.order, val, mx);
     put(buf, col2 + 16, y, "Pattern", lab, mx);
-    put(buf, col2 + 24, y, &format!("{pat:03}"), val, mx);
+    put(buf, col2 + 24, y, &tr.pattern, val, mx);
     put(buf, col2 + 29, y, "Row", lab, mx);
-    put(
-        buf,
-        col2 + 33,
-        y,
-        &format!("{:03}/{:03}", row, rows - 1),
-        val,
-        mx,
-    );
+    put(buf, col2 + 33, y, &tr.row, val, mx);
     put(buf, col2, y + 1, "Tempo", lab, mx);
-    put(
-        buf,
-        col2 + 7,
-        y + 1,
-        &format!("{:3}", if playing { m.tempo } else { app.song.tempo }),
-        val,
-        mx,
-    );
+    put(buf, col2 + 7, y + 1, &tr.tempo, val, mx);
     put(buf, col2 + 16, y + 1, "Speed", lab, mx);
-    put(
-        buf,
-        col2 + 24,
-        y + 1,
-        &format!("{:2}", if playing { m.speed } else { app.song.speed }),
-        val,
-        mx,
-    );
+    put(buf, col2 + 24, y + 1, &tr.speed, val, mx);
     put(buf, col2 + 29, y + 1, "Vox", lab, mx);
     put(buf, col2 + 33, y + 1, &format!("{:3}", m.voices), val, mx);
     put(buf, col2, y + 2, "Octave", lab, mx);
@@ -288,60 +417,7 @@ fn draw_header(f: &mut Frame, app: &App, area: Rect) {
         val,
         mx,
     );
-    let state = match m.mode {
-        PlayMode::Stopped => ("STOP", t.dim),
-        PlayMode::Song => ("PLAY SONG", t.accent2),
-        PlayMode::Pattern => ("PLAY PATT", t.accent2),
-    };
-    put(
-        buf,
-        col2,
-        y + 3,
-        state.0,
-        Style::default()
-            .fg(state.1)
-            .bg(t.panel)
-            .add_modifier(Modifier::BOLD),
-        mx,
-    );
-    if app.edit_mode {
-        put(
-            buf,
-            col2 + 11,
-            y + 3,
-            " EDIT ",
-            Style::default()
-                .fg(t.panel)
-                .bg(t.accent)
-                .add_modifier(Modifier::BOLD),
-            mx,
-        );
-    }
-    if app.follow {
-        put(
-            buf,
-            col2 + 18,
-            y + 3,
-            "FOLLOW",
-            Style::default().fg(t.accent2).bg(t.panel),
-            mx,
-        );
-    }
-    // elapsed play time; stays (dimmed) after stopping
-    if playing || m.elapsed > 0.0 {
-        put(
-            buf,
-            col2 + 26,
-            y + 3,
-            &format_time(m.elapsed),
-            if playing {
-                val
-            } else {
-                Style::default().fg(t.dim).bg(t.panel)
-            },
-            mx,
-        );
-    }
+    draw_state_line(buf, app, &tr, col2, y + 3, mx);
 
     // scope + master VU
     let scope_area = Rect::new(
@@ -480,26 +556,45 @@ fn draw_footer(buf: &mut Buffer, app: &App, area: Rect) {
         );
         x += s.len() as u16;
     }
-    let extra = "F5 Play F6 Pat F8 Stop ^S Save ^E Export ^Q Quit";
     let ctrl = |c| Zone::Key(KeyCode::Char(c), KeyModifiers::CONTROL);
+    let all = [
+        ("F5 Play", key_zone(KeyCode::F(5))),
+        ("F6 Pat", key_zone(KeyCode::F(6))),
+        ("F8 Stop", key_zone(KeyCode::F(8))),
+        ("^S Save", ctrl('s')),
+        ("^E Export", ctrl('e')),
+        ("^Q Quit", ctrl('q')),
+    ];
+    // as many shortcut hints as fit whole, leaving room for a status message
+    let msg_w = app
+        .message
+        .as_ref()
+        .map_or(0, |(m, _)| m.chars().count() as u16 + 2);
+    let room = area.right().saturating_sub(x + 1 + msg_w) as usize;
+    let mut extra = String::new();
+    let mut shown = Vec::new();
+    for (label, zone) in all {
+        let len = extra.chars().count() + usize::from(!extra.is_empty()) + label.chars().count();
+        if len > room {
+            break;
+        }
+        if !extra.is_empty() {
+            extra.push(' ');
+        }
+        extra.push_str(label);
+        shown.push((label, zone));
+    }
     hint(
         buf,
         app,
         x + 1,
         area.y,
-        extra,
+        &extra,
         Style::default().fg(t.dim).bg(t.panel),
         area.right(),
-        &[
-            ("F5 Play", key_zone(KeyCode::F(5))),
-            ("F6 Pat", key_zone(KeyCode::F(6))),
-            ("F8 Stop", key_zone(KeyCode::F(8))),
-            ("^S Save", ctrl('s')),
-            ("^E Export", ctrl('e')),
-            ("^Q Quit", ctrl('q')),
-        ],
+        &shown,
     );
-    x += extra.len() as u16 + 2;
+    x += extra.chars().count() as u16 + 2;
     if let Some((m, _)) = &app.message {
         let w = m.chars().count() as u16;
         let mx = area.right().saturating_sub(w + 1).max(x);
@@ -878,20 +973,14 @@ fn draw_modal(buf: &mut Buffer, app: &App, area: Rect) {
         Modal::Export(d) => {
             let b = centered(area, 60, 10);
             hit(app, b, Zone::ModalBox);
-            let r = bevel(buf, b, t, Some("Export audio"));
+            let r = bevel(buf, b, t, Some("Export"));
             hit(
                 app,
                 Rect::new(r.x + 1, r.y + 1, r.width.saturating_sub(2), 4),
                 Zone::ExportField { value_x: r.x + 16 },
             );
             let fields = [
-                (
-                    "Format",
-                    match d.format {
-                        crate::export::Format::Wav => "WAV".to_string(),
-                        crate::export::Format::Flac => "FLAC".to_string(),
-                    },
-                ),
+                ("Format", d.format.name().to_string()),
                 (
                     "Bit depth",
                     if d.bits == 32 {
@@ -913,6 +1002,16 @@ fn draw_modal(buf: &mut Buffer, app: &App, area: Rect) {
                     format!("{v}▏")
                 };
                 put(buf, r.x + 16, y, &shown, style, r.right() - 1);
+            }
+            if d.format == crate::export::Format::Csound {
+                put(
+                    buf,
+                    r.x + 2,
+                    r.y + 5,
+                    "Orchestra + score; bit depth is for Csound's WAV",
+                    Style::default().fg(t.dim).bg(t.panel),
+                    r.right(),
+                );
             }
             put(
                 buf,
@@ -999,11 +1098,17 @@ mod tests {
         s
     }
 
-    /// Renders every screen; run with `--nocapture` to eyeball the layout.
+    /// Renders every screen at a roomy and at the smallest supported size (80×24); run with
+    /// `--nocapture` to eyeball the layouts.
     #[test]
     fn render_all_screens() {
+        render_all_screens_at(150, 46);
+        render_all_screens_at(80, 24);
+    }
+
+    fn render_all_screens_at(w: u16, h: u16) {
         let mut app = app::build(crate::song::biscaynenights::demo_song(), None);
-        let mut term = Terminal::new(TestBackend::new(150, 46)).unwrap();
+        let mut term = Terminal::new(TestBackend::new(w, h)).unwrap();
         let key = |c| KeyEvent::new(c, KeyModifiers::NONE);
         for (screen, keys) in [
             (
@@ -1029,7 +1134,23 @@ mod tests {
             term.draw(|f| super::draw(f, &mut app)).unwrap();
             let text = dump(&term);
             assert!(text.contains("T R A C K K I N G"));
-            println!("===== {screen:?} =====\n{text}");
+            println!("===== {screen:?} {w}x{h} =====\n{text}");
+        }
+        app.screen = Screen::Pattern;
+        for (name, k) in [
+            (
+                "Export",
+                KeyEvent::new(KeyCode::Char('e'), KeyModifiers::CONTROL),
+            ),
+            (
+                "Presets",
+                KeyEvent::new(KeyCode::Char('b'), KeyModifiers::CONTROL),
+            ),
+        ] {
+            app.on_key(k);
+            term.draw(|f| super::draw(f, &mut app)).unwrap();
+            println!("===== {name} dialog {w}x{h} =====\n{}", dump(&term));
+            app.on_key(key(KeyCode::Esc));
         }
     }
 

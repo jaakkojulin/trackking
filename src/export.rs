@@ -1,4 +1,5 @@
-//! Offline rendering of a whole song to WAV or FLAC. Uses the same Engine as playback.
+//! Offline rendering of a whole song to WAV or FLAC, or export as a Csound score (see
+//! `crate::csound`). Uses the same Engine as playback.
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -6,6 +7,7 @@ use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 
 use anyhow::{Context, Result, anyhow};
 
+use crate::engine::record::Recorder;
 use crate::engine::{Engine, PlayMode};
 use crate::song::Song;
 
@@ -13,13 +15,18 @@ use crate::song::Song;
 pub enum Format {
     Wav,
     Flac,
+    /// A Csound .csd file (orchestra + score). `bits` sets the WAV that Csound writes.
+    Csound,
 }
 
 impl Format {
+    pub const ALL: [Format; 3] = [Format::Wav, Format::Flac, Format::Csound];
+
     pub fn from_path(p: &Path) -> Option<Format> {
         match p.extension()?.to_str()?.to_ascii_lowercase().as_str() {
             "wav" => Some(Format::Wav),
             "flac" => Some(Format::Flac),
+            "csd" => Some(Format::Csound),
             _ => None,
         }
     }
@@ -27,6 +34,21 @@ impl Format {
         match self {
             Format::Wav => "wav",
             Format::Flac => "flac",
+            Format::Csound => "csd",
+        }
+    }
+    pub fn name(self) -> &'static str {
+        match self {
+            Format::Wav => "WAV",
+            Format::Flac => "FLAC",
+            Format::Csound => "Csound (.csd)",
+        }
+    }
+    /// Bit depths this format offers (32 = float).
+    pub fn bit_depths(self) -> &'static [u16] {
+        match self {
+            Format::Flac => &[16, 24],
+            Format::Wav | Format::Csound => &[16, 24, 32],
         }
     }
 }
@@ -57,8 +79,32 @@ pub fn render_song(
     max_tail: f32,
     progress: &Progress,
 ) -> Result<Vec<f32>> {
+    Ok(render(song, sample_rate, max_tail, progress, false)?.0)
+}
+
+/// Renders like `render_song` and also records every voice (for score export).
+pub fn render_recorded(
+    song: Arc<Song>,
+    sample_rate: u32,
+    max_tail: f32,
+    progress: &Progress,
+) -> Result<(Vec<f32>, Recorder)> {
+    let (audio, rec) = render(song, sample_rate, max_tail, progress, true)?;
+    Ok((audio, rec.unwrap_or_default()))
+}
+
+fn render(
+    song: Arc<Song>,
+    sample_rate: u32,
+    max_tail: f32,
+    progress: &Progress,
+    record: bool,
+) -> Result<(Vec<f32>, Option<Recorder>)> {
     let num_orders = song.orders.len().max(1);
     let mut engine = Engine::new(song, sample_rate as f32);
+    if record {
+        engine.recorder = Some(Box::default());
+    }
     engine.stop_at_end = true;
     engine.play(PlayMode::Song, 0, 0);
     let chunk = 1024;
@@ -103,7 +149,11 @@ pub fn render_song(
     }
     out.truncate((end + sample_rate as usize / 50).min(out.len() / 2) * 2);
     progress.permille.store(1000, Ordering::Relaxed);
-    Ok(out)
+    let rec = engine.recorder.take().map(|mut r| {
+        r.finish();
+        *r
+    });
+    Ok((out, rec))
 }
 
 fn dither_quantize(x: f32, bits: u16, rng: &mut u32) -> i32 {
@@ -147,6 +197,7 @@ pub fn write_file(samples: &[f32], opts: &ExportOptions) -> Result<()> {
             }
             w.finalize()?;
         }
+        Format::Csound => return Err(anyhow!("Csound export writes a score, not audio")),
         Format::Flac => {
             use flacenc::component::BitRepr;
             use flacenc::error::Verify;
@@ -184,6 +235,9 @@ pub fn write_file(samples: &[f32], opts: &ExportOptions) -> Result<()> {
 
 /// Render and write. Returns duration in seconds.
 pub fn export(song: Arc<Song>, opts: &ExportOptions, progress: &Progress) -> Result<f32> {
+    if opts.format == Format::Csound {
+        return crate::csound::export(song, opts, progress);
+    }
     let samples = render_song(song, opts.sample_rate, opts.max_tail, progress)?;
     write_file(&samples, opts)?;
     Ok(samples.len() as f32 / 2.0 / opts.sample_rate as f32)

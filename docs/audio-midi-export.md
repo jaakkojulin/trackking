@@ -29,6 +29,26 @@ Headless export, without the UI:
 trackking song.tkk --render out.flac --rate 48000 --bits 24
 ```
 
+### Csound
+
+Choose **Csound (.csd)** as the format, or give `--render` a `.csd` file name, to export the
+song as a single [Csound](https://csound.com) file: orchestra, score and any samples in one.
+Render it with `csound song.csd`; it writes `song.wav` at the chosen sample rate and bit depth.
+
+- Every Trackking instrument becomes the Csound instrument with the same number, generated from
+  its settings: oscillators, unison, filters, envelopes, LFO, FM algorithms and feedback, sample
+  loops. The delay and reverb are instruments 900 and 901; 999 is the master output.
+- The score is what the engine played. Each note carries its pitch, volume and pan over time
+  (slides, vibrato, arpeggio, volume and pan effects, Zxx), its note-off and note-cut times, so
+  timing, effects and voice handling match playback exactly.
+- The result sounds the same as Trackking's own export, but it isn't bit-identical: Csound's
+  band-limited oscillators and its state-variable filter are close relatives of the engine's.
+  The factory presets and example songs measure within about 0.7 dB of the engine, with the
+  same spectral balance.
+- Hard sync and audio-rate cross-modulation use simple (aliasing) oscillators, and MIDI Out
+  instruments are left out.
+- Needs Csound 6.18 or newer (developed with Csound 7).
+
 ## Song files
 
 `.tkk` files are zstd-compressed [RON](https://github.com/ron-rs/ron) text. Samples are embedded,

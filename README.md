@@ -7,7 +7,7 @@ A music tracker for the terminal, in the spirit of Impulse Tracker, for macOS an
   poly sounds) with in-place auditioning, and your own user presets
 - IT-style pattern effects, plus `Zxx` filter sweeps; song-wide delay and reverb sends
 - MIDI keyboard input and recording; virtual MIDI ports
-- WAV and FLAC export, from the UI or headless
+- WAV and FLAC export, or the whole song as a [Csound](https://csound.com) score, from the UI or headless
 - Keyboard and mouse; six colour themes (neon **Miami Night** by default) or your own
 
 ## Install

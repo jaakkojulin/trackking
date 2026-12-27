@@ -3,6 +3,7 @@
 mod app;
 mod audio;
 mod config;
+mod csound;
 mod engine;
 mod export;
 mod instrument;
@@ -31,7 +32,7 @@ use ratatui::crossterm::terminal::supports_keyboard_enhancement;
 struct Cli {
     /// Song file (.tkk) to open
     file: Option<PathBuf>,
-    /// Render the song to a WAV or FLAC file without starting the UI
+    /// Render the song to a WAV or FLAC file, or export it as a Csound .csd, without the UI
     #[arg(long, value_name = "OUT")]
     render: Option<PathBuf>,
     /// Sample rate for --render
@@ -78,8 +79,9 @@ fn main() -> Result<()> {
     };
 
     if let Some(out) = &cli.render {
-        let format = export::Format::from_path(out).context("output must end in .wav or .flac")?;
-        if !matches!(cli.bits, 16 | 24 | 32) || (cli.bits == 32 && format == export::Format::Flac) {
+        let format =
+            export::Format::from_path(out).context("output must end in .wav, .flac or .csd")?;
+        if !format.bit_depths().contains(&cli.bits) {
             bail!("unsupported bit depth {} for {:?}", cli.bits, format);
         }
         let opts = export::ExportOptions {
@@ -91,7 +93,16 @@ fn main() -> Result<()> {
         };
         let progress = export::Progress::default();
         let secs = export::export(Arc::new(song), &opts, &progress)?;
-        println!("rendered {:.2}s to {}", secs, out.display());
+        if format == export::Format::Csound {
+            println!(
+                "exported {:.2}s to {} (render with: csound {})",
+                secs,
+                out.display(),
+                out.display()
+            );
+        } else {
+            println!("rendered {:.2}s to {}", secs, out.display());
+        }
         return Ok(());
     }
 

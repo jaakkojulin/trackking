@@ -219,10 +219,13 @@ pub enum Zone {
     OrderList {
         top: usize,
     },
-    /// Song settings rows; values start at `value_x`.
+    /// Song settings rows from field `top` on; values start at `value_x`.
     SongField {
+        top: usize,
         value_x: u16,
     },
+    /// The help text (scrolls with the wheel).
+    Help,
     Setting {
         top: usize,
     },
@@ -349,6 +352,8 @@ pub struct App {
     pub order_cursor: usize,
     pub order_focus: Focus,
     pub song_field: usize,
+    /// First help line shown (the help screen clamps it).
+    pub help_scroll: StdCell<usize>,
     order_typed: Option<u16>,
 
     // instruments screen
@@ -433,6 +438,7 @@ impl App {
             order_cursor: 0,
             order_focus: Focus::Left,
             song_field: 0,
+            help_scroll: StdCell::new(0),
             order_typed: None,
             inst_focus: Focus::Left,
             param_cursor: 0,
@@ -1172,11 +1178,27 @@ impl App {
             Screen::Instruments => self.instruments_key(k, ctrl, shift),
             Screen::Orders => self.orders_key(k, shift),
             Screen::Settings => self.settings_key(k),
-            Screen::Help => {
-                if k.code == KeyCode::Esc {
-                    self.screen = Screen::Pattern;
+            Screen::Help => match k.code {
+                KeyCode::Esc => self.screen = Screen::Pattern,
+                // the help screen clamps the offset to what it has to show
+                KeyCode::Up | KeyCode::PageUp | KeyCode::Down | KeyCode::PageDown => {
+                    let step = if matches!(k.code, KeyCode::PageUp | KeyCode::PageDown) {
+                        10
+                    } else {
+                        1
+                    };
+                    let s = self.help_scroll.get();
+                    self.help_scroll
+                        .set(if matches!(k.code, KeyCode::Up | KeyCode::PageUp) {
+                            s.saturating_sub(step)
+                        } else {
+                            s + step
+                        });
                 }
-            }
+                KeyCode::Home => self.help_scroll.set(0),
+                KeyCode::End => self.help_scroll.set(usize::MAX / 2),
+                _ => {}
+            },
         }
     }
 
@@ -1324,7 +1346,7 @@ impl App {
         let none = KeyModifiers::NONE;
         match h.zone {
             Zone::Key(code, mods) => self.press(code, mods),
-            Zone::ModalBox => {}
+            Zone::ModalBox | Zone::Help => {}
             Zone::PatternGrid { top, ch_scroll } => {
                 use crate::ui::pattern::{CH_W, COLS, ROWNUM_W};
                 let row = (top + dy).min(self.pattern_rows() - 1);
@@ -1406,7 +1428,8 @@ impl App {
                     self.press(KeyCode::Enter, none);
                 }
             }
-            Zone::SongField { value_x } => {
+            Zone::SongField { top, value_x } => {
+                let dy = top + dy;
                 if dy >= Self::SONG_FIELDS.len() {
                     return;
                 }
@@ -1517,7 +1540,8 @@ impl App {
                     (self.order_cursor as i32 + d).clamp(0, self.song.orders.len() as i32) as usize;
                 self.order_typed = None;
             }
-            Zone::SongField { value_x } if x >= value_x && dy > 0 => {
+            Zone::SongField { top, value_x } if x >= value_x && top + dy > 0 => {
+                let dy = top + dy;
                 if dy < Self::SONG_FIELDS.len() {
                     self.song_field = dy;
                     self.order_focus = Focus::Right;
@@ -1528,6 +1552,10 @@ impl App {
                 }
             }
             Zone::SongField { .. } | Zone::Setting { .. } => {
+                let code = if d < 0 { KeyCode::Up } else { KeyCode::Down };
+                self.press(code, KeyModifiers::NONE);
+            }
+            Zone::Help => {
                 let code = if d < 0 { KeyCode::Up } else { KeyCode::Down };
                 self.press(code, KeyModifiers::NONE);
             }
@@ -2540,21 +2568,20 @@ impl App {
                         let fwd = k.code == KeyCode::Right;
                         match d.field {
                             0 => {
-                                d.format = if d.format == Format::Wav {
-                                    Format::Flac
+                                let all = Format::ALL;
+                                let i = all.iter().position(|f| *f == d.format).unwrap_or(0);
+                                let i = if fwd {
+                                    (i + 1) % all.len()
                                 } else {
-                                    Format::Wav
+                                    (i + all.len() - 1) % all.len()
                                 };
-                                if d.format == Format::Flac && d.bits == 32 {
+                                d.format = all[i];
+                                if !d.format.bit_depths().contains(&d.bits) {
                                     d.bits = 24;
                                 }
                             }
                             1 => {
-                                let opts: &[u16] = if d.format == Format::Wav {
-                                    &[16, 24, 32]
-                                } else {
-                                    &[16, 24]
-                                };
+                                let opts = d.format.bit_depths();
                                 let i = opts.iter().position(|b| *b == d.bits).unwrap_or(0);
                                 let i = if fwd {
                                     (i + 1) % opts.len()

@@ -4,8 +4,8 @@ use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
 use ratatui::style::{Modifier, Style};
 
-use super::{bevel, put};
-use crate::app::App;
+use super::{bevel, hit, put};
+use crate::app::{App, Zone};
 
 const LEFT: &[(&str, &str)] = &[
     ("#", "Screens"),
@@ -21,7 +21,7 @@ const LEFT: &[(&str, &str)] = &[
     ("#", "Files"),
     ("^S  F10", "Save · Save as"),
     ("^O  F9", "Load song"),
-    ("^E", "Export WAV / FLAC"),
+    ("^E", "Export WAV / FLAC / Csound"),
     ("^N  ^Q", "New song · Quit"),
     ("^Z  ^Y", "Undo · Redo"),
     ("#", "Instruments (F3)"),
@@ -70,15 +70,24 @@ const RIGHT: &[(&str, &str)] = &[
 pub fn draw(buf: &mut Buffer, app: &App, area: Rect) {
     let t = &app.theme;
     let r = bevel(buf, area, t, Some("Help"));
-    let half = r.width / 2;
-    for (col, list) in [LEFT, RIGHT].iter().enumerate() {
-        let x = r.x + 1 + col as u16 * half;
-        let key_w = if col == 0 { 12 } else { 18 };
-        for (i, (k, d)) in list.iter().enumerate() {
+    hit(app, r, Zone::Help);
+    // two columns when they fit, otherwise one; either way it scrolls when it is too long
+    let one: Vec<(&str, &str)> = LEFT.iter().chain(RIGHT).copied().collect();
+    let cols: Vec<&[(&str, &str)]> = if r.width >= 120 {
+        vec![LEFT, RIGHT]
+    } else {
+        vec![&one]
+    };
+    let rows = r.height.saturating_sub(1) as usize;
+    let longest = cols.iter().map(|c| c.len()).max().unwrap_or(0);
+    let top = app.help_scroll.get().min(longest.saturating_sub(rows));
+    app.help_scroll.set(top);
+    let col_w = r.width / cols.len() as u16;
+    for (col, list) in cols.iter().enumerate() {
+        let x = r.x + 1 + col as u16 * col_w;
+        let key_w = if cols.len() == 2 && col == 0 { 12 } else { 18 };
+        for (i, (k, d)) in list.iter().skip(top).take(rows).enumerate() {
             let y = r.y + i as u16;
-            if y >= r.bottom() {
-                break;
-            }
             if *k == "#" {
                 put(
                     buf,
@@ -89,7 +98,7 @@ pub fn draw(buf: &mut Buffer, app: &App, area: Rect) {
                         .fg(t.accent)
                         .bg(t.panel)
                         .add_modifier(Modifier::BOLD),
-                    x + half,
+                    x + col_w,
                 );
             } else {
                 put(
@@ -98,17 +107,23 @@ pub fn draw(buf: &mut Buffer, app: &App, area: Rect) {
                     y,
                     k,
                     Style::default().fg(t.accent2).bg(t.panel),
-                    x + half,
+                    x + col_w,
                 );
-                put(buf, x + 1 + key_w, y, d, t.panel_style(), x + half - 1);
+                put(buf, x + 1 + key_w, y, d, t.panel_style(), x + col_w - 1);
             }
         }
     }
+    let more = longest > rows;
+    let note = if more {
+        "↑↓ PgUp PgDn scroll · macOS: \"Use Option as Meta\" for Alt keys"
+    } else {
+        "macOS: enable \"Use Option as Meta\" for Alt keys; on laptops F-keys may need fn."
+    };
     put(
         buf,
         r.x + 1,
         r.bottom() - 1,
-        "macOS: enable \"Use Option as Meta\" for Alt keys; on laptops F-keys may need fn.",
+        note,
         Style::default().fg(t.dim).bg(t.panel),
         r.right(),
     );

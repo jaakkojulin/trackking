@@ -325,7 +325,13 @@ pub fn draw(f: &mut Frame, app: &mut App, area: Rect) {
             g.right(),
         );
     }
-    let hint = "Tab focus · ◂▸ adjust (⇧ coarse) · Enter rename/load · ^L load sample · ^D dup · Del clear";
+    let hint = if gbox_area.width >= 96 {
+        "Tab focus · ◂▸ adjust (⇧ coarse) · Enter rename/load · ^L load sample · ^D dup · Del clear"
+    } else if gbox_area.width >= 54 {
+        "Tab focus · ◂▸ adjust · Enter rename · ^L sample"
+    } else {
+        "Tab focus · ◂▸ adjust · Enter rename"
+    };
     put(
         buf,
         gbox_area.x + 2,

@@ -2,6 +2,7 @@
 //! real-time playback and offline export. Never allocates in `render`.
 
 pub mod fx;
+pub mod record;
 mod sequencer;
 pub mod voice;
 
@@ -173,6 +174,8 @@ pub struct Engine {
     pub ended: bool,
     /// frames rendered since playback started (for the elapsed-time display)
     play_frames: u64,
+    /// Offline export only: records every voice for score export.
+    pub recorder: Option<Box<record::Recorder>>,
     visited: Vec<u64>,
     inbox: Vec<Consumer<Command>>,
     song_return: Option<Producer<Arc<Song>>>,
@@ -218,6 +221,7 @@ impl Engine {
             stop_at_end: false,
             ended: false,
             play_frames: 0,
+            recorder: None,
             visited: vec![0; 256 * 256 / 64 * 4],
             inbox: Vec::new(),
             song_return: None,
@@ -515,13 +519,16 @@ impl Engine {
                 continue;
             };
             let v = &mut self.voices[i];
-            let alive = v.render(inst, self.sr, &mut self.tmp_l[..n], &mut self.tmp_r[..n]);
             let ch = v.channel;
             let muted = ch < MAX_CHANNELS && song.channel_settings.get(ch).is_some_and(|c| c.mute);
             let g = if muted { 0.0 } else { v.gain };
             let angle = (v.pan.clamp(-1.0, 1.0) + 1.0) * FRAC_PI_4;
             let tl = g * angle.cos() * std::f32::consts::SQRT_2;
             let tr = g * angle.sin() * std::f32::consts::SQRT_2;
+            if let Some(rec) = self.recorder.as_deref_mut() {
+                rec.observe(i, v, tl, tr);
+            }
+            let alive = v.render(inst, self.sr, &mut self.tmp_l[..n], &mut self.tmp_r[..n]);
             let dl = (tl - v.cur_l) / n as f32;
             let dr = (tr - v.cur_r) / n as f32;
             let mut pk = 0.0f32;
@@ -550,6 +557,9 @@ impl Engine {
             }
             if !alive {
                 self.end_voice(i);
+                if let Some(rec) = self.recorder.as_deref_mut() {
+                    rec.ended(i, n);
+                }
             }
         }
         // send effect returns
@@ -569,6 +579,9 @@ impl Engine {
             (&rl[..n], &rr[..n]),
             (&mut self.mix_l[..n], &mut self.mix_r[..n]),
         );
+        if let Some(rec) = self.recorder.as_deref_mut() {
+            rec.advance(n, delay_samples);
+        }
     }
 
     /// Copy state for the UI. Peaks accumulate until the UI resets them.
