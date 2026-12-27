@@ -10,15 +10,31 @@ A music tracker for the terminal, in the spirit of Impulse Tracker, for macOS an
 - WAV and FLAC export, from the UI or headless
 - Keyboard and mouse; six colour themes (neon **Miami Night** by default) or your own
 
+## Install
+
+With [Homebrew](https://brew.sh) (macOS on Apple Silicon, or Linux):
+
+```sh
+brew install jaakkojulin/jaakkojulin/trackking
+```
+
+Or download an archive for macOS (Apple Silicon) or Linux (x86_64, ARM) from
+[Releases](https://github.com/jaakkojulin/trackking/releases), unpack it and put `trackking` on
+your PATH. If macOS refuses to open a binary downloaded in a browser, run
+`xattr -d com.apple.quarantine trackking`. On Linux, the ALSA library (`libasound2`) must be
+installed; desktop systems have it.
+
+To build from source, see [development](docs/development.md).
+
 ## Quick start
 
 ```sh
-cargo build --release
-target/release/trackking examples/polarorbit.tkk     # press F5 to play, F8 to stop
-target/release/trackking mysong.tkk                  # open or create a song
+trackking examples/polarorbit.tkk     # press F5 to play, F8 to stop
+trackking mysong.tkk                  # open or create a song
 ```
 
-On Linux, install the ALSA headers first: `sudo apt install libasound2-dev pkg-config`.
+The release archives include the example songs; with Homebrew they are in
+`$(brew --prefix)/share/trackking/examples`.
 
 Press **F1** in the app for help. **F2** is the pattern editor, **F3** the instruments, **F4** the
 order list and song settings, and **F12** setup. **Ctrl-B** browses presets.
@@ -32,3 +48,9 @@ order list and song settings, and **F12** setup. **Ctrl-B** browses presets.
 - [Audio, MIDI and export](docs/audio-midi-export.md)
 - [Example songs](docs/examples.md)
 - [Development, versions and releasing](docs/development.md)
+
+## License
+
+Licensed under either of [MIT](LICENSE-MIT) or [Apache-2.0](LICENSE-APACHE), at your option.
+Unless you explicitly state otherwise, any contribution you submit for inclusion in Trackking is
+dual-licensed as above, without any additional terms or conditions.

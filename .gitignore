@@ -6,3 +6,5 @@ target/
 # rendered audio (exports, listening copies) — not source
 *.wav
 *.flac
+THIRD-PARTY-LICENSES.md
+dist/

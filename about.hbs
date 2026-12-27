@@ -1,0 +1,23 @@
+# Third-party licenses
+
+Trackking is licensed under MIT OR Apache-2.0. Release binaries also contain the following
+open-source crates, under the licenses below. Source code for every crate is available from
+[crates.io](https://crates.io); the MPL-2.0 crates (Symphonia) are used unmodified.
+
+{{#each overview}}
+- {{{name}}} ({{count}} crates)
+{{/each}}
+
+{{#each licenses}}
+## {{{name}}}
+
+Used by:
+{{#each used_by}}
+- [{{crate.name}} {{crate.version}}]({{#if crate.repository}}{{crate.repository}}{{else}}https://crates.io/crates/{{crate.name}}{{/if}})
+{{/each}}
+
+```
+{{{text}}}
+```
+
+{{/each}}

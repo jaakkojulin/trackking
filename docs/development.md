@@ -58,3 +58,30 @@ git push --follow-tags
 The script bumps `Cargo.toml` and `Cargo.lock`, builds, runs the tests and clippy, then commits
 "Release X.Y.Z" and tags `vX.Y.Z`. If any step fails it restores both files and creates nothing.
 It never pushes.
+
+Pushing the tag starts `.github/workflows/release.yml`, which:
+
+1. generates `THIRD-PARTY-LICENSES.md` with [cargo-about](https://github.com/EmbarkStudios/cargo-about)
+   (`about.toml`, `about.hbs`);
+2. builds `trackking-X.Y.Z-<target>.tar.gz` (binary, licences, README, example songs) and its
+   `.sha256` for `aarch64-apple-darwin`, `x86_64-unknown-linux-gnu` and
+   `aarch64-unknown-linux-gnu`, checking that the tag matches `Cargo.toml` and that the binary
+   reports exactly `X.Y.Z`;
+3. publishes them as the GitHub release `vX.Y.Z` with generated release notes;
+4. writes `Formula/trackking.rb` with `scripts/homebrew-formula.sh` and pushes it to the tap,
+   [jaakkojulin/homebrew-jaakkojulin](https://github.com/jaakkojulin/homebrew-jaakkojulin).
+
+Linux binaries are built on Ubuntu 22.04, so they run on distributions with glibc 2.35 or newer.
+macOS builds are Apple Silicon only.
+
+### One-time setup
+
+- Create the GitHub repositories `jaakkojulin/trackking` and `jaakkojulin/homebrew-jaakkojulin`
+  (the tap must be named `homebrew-…`), and push both.
+- Create a fine-grained personal access token with **Contents: read and write** on the tap
+  repository only, and save it in `trackking` as the repository secret `HOMEBREW_TAP_TOKEN`
+  (Settings → Secrets and variables → Actions). Without it, releases still publish and the tap
+  step is skipped with a warning.
+
+To generate third-party notices locally: `cargo install cargo-about --features cli`, then
+`cargo about generate about.hbs -o THIRD-PARTY-LICENSES.md`.
