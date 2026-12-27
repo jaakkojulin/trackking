@@ -1,5 +1,7 @@
 name: CI
-on: [push, pull_request]
+# Run by hand: Actions → CI → Run workflow, or `gh workflow run ci.yml`.
+on:
+  workflow_dispatch:
 jobs:
   build:
     strategy:

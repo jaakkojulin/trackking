@@ -17,7 +17,9 @@ cargo clippy --all-targets -- -D warnings
 ```
 
 CI (`.github/workflows/ci.yml`) runs tests and clippy on macOS and Linux, and renders an example
-song headless.
+song headless. It runs only when started by hand: Actions → CI → Run workflow, or
+`gh workflow run ci.yml`. Releases are checked by `scripts/release.sh` locally and by the release
+workflow.
 
 ## Source layout
 
