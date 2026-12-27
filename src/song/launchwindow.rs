@@ -87,31 +87,37 @@ const CHORUS: [Bar; 4] = [AMAJ, EMAJ, FSM, DMAJ];
 /// Lines: (row, note, glide into it).
 type Line = &'static [(usize, N, bool)];
 
-/// The fanfare: a leap up the F# minor chord, then down through D and B minor to C# major.
+/// The fanfare hook, two call-and-answer phrases: a 16th-note run up the chord that lands on
+/// a long high note, a few eighths falling away, and an answer that settles. The second
+/// phrase climbs a third higher and ends on the leading tone (E#) over C# major.
 const FANFARE_LINE: Line = &[
-    (0, (FS, 4), false),
-    (2, (CS, 5), false),
-    (4, (FS, 5), false),
-    (6, (E, 5), false),
-    (8, (CS, 5), false),
-    (12, (E, 5), false),
-    (14, (FS, 5), false),
-    (16, (FS, 5), false),
-    (18, (E, 5), false),
-    (20, (D, 5), false),
-    (22, (A, 4), false),
-    (24, (D, 5), false),
+    // F#m: C#–F#–A up to a held C#6
+    (0, (CS, 5), false),
+    (1, (FS, 5), false),
+    (2, (A, 5), false),
+    (3, (CS, 6), false),
+    (10, (B, 5), false),
+    (12, (A, 5), false),
+    (14, (B, 5), false),
+    // D: the answer, settling on F#
+    (16, (A, 5), false),
+    (22, (FS, 5), false),
+    (24, (E, 5), false),
+    (26, (FS, 5), false),
+    // Bm: the same run, a third higher, to a held D6
     (32, (D, 5), false),
-    (34, (FS, 5), false),
-    (36, (B, 5), false),
-    (38, (A, 5), false),
-    (40, (FS, 5), false),
-    (44, (D, 5), false),
-    (46, (E, 5), false),
-    (48, (F, 5), false),
-    (50, (GS, 5), false),
-    (52, (CS, 6), false),
-    (60, (B, 5), false),
+    (33, (FS, 5), false),
+    (34, (B, 5), false),
+    (35, (D, 6), false),
+    (42, (CS, 6), false),
+    (44, (B, 5), false),
+    (46, (CS, 6), false),
+    // C#: down to the leading tone, a 16th pickup back to the top
+    (48, (CS, 6), false),
+    (54, (B, 5), false),
+    (55, (A, 5), false),
+    (56, (GS, 5), false),
+    (60, (F, 5), false),
     (62, (GS, 5), false),
 ];
 const VERSE_LINE: Line = &[
@@ -318,7 +324,7 @@ fn pattern(bars: &[Bar; 4], l: Layers) -> Pattern {
         }
     }
     if l.fanfare {
-        put_line(&mut p, CH_FAN, FAN, FANFARE_LINE, 48, up);
+        put_line(&mut p, CH_FAN, FAN, FANFARE_LINE, 54, up);
         let low: Vec<(usize, N, bool)> = FANFARE_LINE
             .iter()
             .map(|&(r, (pc, oct), g)| (r, (pc, oct - 1), g))
