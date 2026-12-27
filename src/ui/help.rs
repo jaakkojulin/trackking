@@ -31,6 +31,11 @@ const LEFT: &[(&str, &str)] = &[
     ("^D  Del", "Duplicate · Clear slot"),
     ("^B", "Preset picker (any screen)"),
     ("^W", "Save instrument as user preset"),
+    ("#", "Mouse"),
+    ("Click/drag", "Cursor · block select · sliders"),
+    ("Wheel  ⇧", "Scroll · nudge value · channels"),
+    ("Right-clk", "Mute channel (⇧ = solo)"),
+    ("Dbl-click", "Open · use · apply"),
 ];
 
 const RIGHT: &[(&str, &str)] = &[

@@ -6,8 +6,8 @@ use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
 use ratatui::style::{Modifier, Style};
 
-use super::{bevel, fill, put};
-use crate::app::{App, SettingItem};
+use super::{bevel, fill, hit, put};
+use crate::app::{App, SettingItem, Zone};
 
 pub fn draw(buf: &mut Buffer, app: &App, area: Rect) {
     let t = &app.theme;
@@ -16,6 +16,16 @@ pub fn draw(buf: &mut Buffer, app: &App, area: Rect) {
     let output = app.midi.connected_output();
     let h = r.height.saturating_sub(2) as usize;
     let top = app.settings_cursor.saturating_sub(h / 2);
+    hit(
+        app,
+        Rect::new(
+            r.x,
+            r.y,
+            r.width,
+            app.settings_items.len().saturating_sub(top).min(h) as u16,
+        ),
+        Zone::Setting { top },
+    );
     for (row, (i, item)) in app
         .settings_items
         .iter()

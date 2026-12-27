@@ -4,17 +4,17 @@ use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
 use ratatui::style::{Modifier, Style};
 
-use super::{fill, put};
-use crate::app::App;
+use super::{fill, hit, put};
+use crate::app::{App, Zone};
 use crate::engine::PlayMode;
 use crate::song::{Cell, NOTE_NONE, VOL_NONE, effect_char, note_name};
 
 /// "C-5 01 64 A01" + separator
 pub const CH_W: u16 = 14;
-const ROWNUM_W: u16 = 4;
+pub const ROWNUM_W: u16 = 4;
 
 /// x offset of each sub-column within a channel and its width.
-const COLS: [(u16, u16); 8] = [
+pub const COLS: [(u16, u16); 8] = [
     (0, 3),
     (4, 1),
     (5, 1),
@@ -62,6 +62,14 @@ pub fn draw(buf: &mut Buffer, app: &mut App, area: Rect) {
             .add_modifier(Modifier::BOLD),
         area.right(),
     );
+    let shown_ch = visible_ch.min(nch.saturating_sub(app.ch_scroll)) as u16;
+    hit(
+        app,
+        Rect::new(area.x, area.y, ROWNUM_W + shown_ch * CH_W, 2),
+        Zone::ChannelHeader {
+            ch_scroll: app.ch_scroll,
+        },
+    );
     for vc in 0..visible_ch {
         let ch = app.ch_scroll + vc;
         if ch >= nch {
@@ -108,6 +116,19 @@ pub fn draw(buf: &mut Buffer, app: &mut App, area: Rect) {
     // keep the cursor centred like IT, but never scroll past the pattern edges
     let top = (focus_row as isize - grid_h as isize / 2)
         .clamp(0, (rows as isize - grid_h as isize).max(0));
+    hit(
+        app,
+        Rect::new(
+            area.x,
+            grid_y,
+            ROWNUM_W + shown_ch * CH_W,
+            (grid_h as u16).min(rows.saturating_sub(top as usize) as u16),
+        ),
+        Zone::PatternGrid {
+            top: top as usize,
+            ch_scroll: app.ch_scroll,
+        },
+    );
     let sel = app.selection();
     let minor = app.song.highlight_minor.max(1);
     let major = app.song.highlight_major.max(1);

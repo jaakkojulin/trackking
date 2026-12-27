@@ -4,8 +4,8 @@ use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
 use ratatui::style::Style;
 
-use super::{bevel, fill, put};
-use crate::app::{App, Focus};
+use super::{bevel, fill, hit, put};
+use crate::app::{App, Focus, Zone};
 use crate::engine::PlayMode;
 use crate::song::{ORDER_END, ORDER_SKIP};
 
@@ -21,6 +21,16 @@ pub fn draw(buf: &mut Buffer, app: &App, area: Rect) {
     let h = list.height as usize;
     let top = app.order_cursor.saturating_sub(h / 2);
     let playing_order = (app.mon.mode == PlayMode::Song).then_some(app.mon.order);
+    hit(
+        app,
+        Rect::new(
+            list.x,
+            list.y,
+            list.width,
+            (n + 1).saturating_sub(top).min(h) as u16,
+        ),
+        Zone::OrderList { top },
+    );
     for row in 0..h {
         let i = top + row;
         if i > n {
@@ -84,6 +94,16 @@ pub fn draw(buf: &mut Buffer, app: &App, area: Rect) {
         Rect::new(area.x + 24, area.y, area.width - 24, area.height),
         t,
         Some("Song settings"),
+    );
+    hit(
+        app,
+        Rect::new(
+            r.x,
+            r.y + 1,
+            r.width,
+            (App::SONG_FIELDS.len() as u16).min(r.height.saturating_sub(1)),
+        ),
+        Zone::SongField { value_x: r.x + 20 },
     );
     for (i, name) in App::SONG_FIELDS.iter().enumerate() {
         let y = r.y + 1 + i as u16;

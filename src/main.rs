@@ -16,8 +16,8 @@ use std::time::Duration;
 use anyhow::{Context, Result, bail};
 use clap::Parser;
 use ratatui::crossterm::event::{
-    self, Event, KeyboardEnhancementFlags, PopKeyboardEnhancementFlags,
-    PushKeyboardEnhancementFlags,
+    self, DisableMouseCapture, EnableMouseCapture, Event, KeyboardEnhancementFlags, MouseEventKind,
+    PopKeyboardEnhancementFlags, PushKeyboardEnhancementFlags,
 };
 use ratatui::crossterm::execute;
 use ratatui::crossterm::terminal::supports_keyboard_enhancement;
@@ -89,6 +89,13 @@ fn run_tui(song: song::Song, path: Option<PathBuf>) -> Result<()> {
         );
         app.key_release = true;
     }
+    let _ = execute!(std::io::stdout(), EnableMouseCapture);
+    // stop mouse reporting even if we panic, before ratatui's hook restores the screen
+    let hook = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        let _ = execute!(std::io::stdout(), DisableMouseCapture);
+        hook(info);
+    }));
 
     let result = (|| -> Result<()> {
         while !app.quit {
@@ -97,8 +104,16 @@ fn run_tui(song: song::Song, path: Option<PathBuf>) -> Result<()> {
             if event::poll(Duration::from_millis(16))? {
                 // drain all pending events before redrawing
                 loop {
-                    if let Event::Key(k) = event::read()? {
-                        app.on_key(k);
+                    match event::read()? {
+                        Event::Key(k) => app.on_key(k),
+                        Event::Mouse(m) => {
+                            app.on_mouse(m);
+                            // redraw first: the next mouse event needs this frame's layout
+                            if !matches!(m.kind, MouseEventKind::Moved) {
+                                break;
+                            }
+                        }
+                        _ => {}
                     }
                     if app.quit || !event::poll(Duration::ZERO)? {
                         break;
@@ -109,6 +124,7 @@ fn run_tui(song: song::Song, path: Option<PathBuf>) -> Result<()> {
         Ok(())
     })();
 
+    let _ = execute!(std::io::stdout(), DisableMouseCapture);
     if enhanced {
         let _ = execute!(std::io::stdout(), PopKeyboardEnhancementFlags);
     }

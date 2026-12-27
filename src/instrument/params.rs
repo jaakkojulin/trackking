@@ -525,6 +525,30 @@ impl ParamDef {
         }
     }
 
+    /// Inverse of [`fraction`](Self::fraction): sets the value from a 0..1 slider position.
+    /// Returns false for parameters without a slider.
+    pub fn set_fraction(&self, inst: &mut Instrument, f: f32) -> bool {
+        let f = f.clamp(0.0, 1.0);
+        let v = match self.kind {
+            ParamKind::Lin { min, max, step, .. } => {
+                ((min + f * (max - min)) / step).round() * step
+            }
+            ParamKind::Log { min, max, .. } => min * (max / min).powf(f),
+            ParamKind::Int { min, max, .. } if max - min < 1000.0 => {
+                (min + f * (max - min)).round()
+            }
+            _ => return false,
+        };
+        let v = match self.kind {
+            ParamKind::Lin { min, max, .. }
+            | ParamKind::Log { min, max, .. }
+            | ParamKind::Int { min, max, .. } => v.clamp(min, max),
+            ParamKind::Enum(_) => v,
+        };
+        (self.set)(inst, v);
+        true
+    }
+
     pub fn display(&self, inst: &Instrument) -> String {
         let v = (self.get)(inst);
         match self.kind {

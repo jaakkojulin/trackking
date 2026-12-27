@@ -7,8 +7,8 @@ use ratatui::symbols::Marker;
 use ratatui::widgets::Widget;
 use ratatui::widgets::canvas::{Canvas, Line as CLine};
 
-use super::{bevel, fill, put};
-use crate::app::{App, Focus};
+use super::{bevel, fill, hit, put};
+use crate::app::{App, Focus, Zone};
 use crate::instrument::params::params_for;
 use crate::instrument::{Adsr, FM_ALGORITHMS, InstrumentKind};
 use crate::song::MAX_INSTRUMENTS;
@@ -30,6 +30,11 @@ pub fn draw(f: &mut Frame, app: &mut App, area: Rect) {
     let top = idx
         .saturating_sub(h / 2)
         .min(MAX_INSTRUMENTS.saturating_sub(h));
+    hit(
+        app,
+        Rect::new(list.x, list.y, list.width, list.height),
+        Zone::InstList { top },
+    );
     for (row, i) in (top..MAX_INSTRUMENTS).take(h).enumerate() {
         let y = list.y + row as u16;
         let inst = &app.song.instruments[i];
@@ -83,6 +88,20 @@ pub fn draw(f: &mut Frame, app: &mut App, area: Rect) {
         .min(params.len().saturating_sub(ph));
     let label_w = 15u16;
     let slider_w = pbox.width.saturating_sub(label_w + 18).min(30);
+    hit(
+        app,
+        Rect::new(
+            pbox.x,
+            pbox.y,
+            pbox.width,
+            params.len().saturating_sub(ptop).min(ph) as u16,
+        ),
+        Zone::Param {
+            top: ptop,
+            slider_x: pbox.x + 1 + label_w,
+            slider_w,
+        },
+    );
     for (row, (i, p)) in params.iter().enumerate().skip(ptop).take(ph).enumerate() {
         let y = pbox.y + row as u16;
         let selected = i == app.param_cursor && app.inst_focus == Focus::Right;

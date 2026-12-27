@@ -3,7 +3,7 @@
 mod help;
 mod instruments;
 mod orders;
-mod pattern;
+pub mod pattern;
 mod settings;
 pub mod theme;
 
@@ -15,7 +15,9 @@ use ratatui::symbols::Marker;
 use ratatui::widgets::Widget;
 use ratatui::widgets::canvas::{Canvas, Line as CLine};
 
-use crate::app::{App, Modal, Screen};
+use ratatui::crossterm::event::{KeyCode, KeyModifiers};
+
+use crate::app::{App, Hit, Modal, Screen, Zone};
 use crate::engine::PlayMode;
 use theme::Theme;
 
@@ -78,6 +80,8 @@ pub fn draw(f: &mut Frame, app: &mut App) {
     let area = f.area();
     let base = app.theme.base();
     fill(f.buffer_mut(), area, base);
+    app.hits.borrow_mut().clear();
+    app.modal_hits_from.set(0);
     if area.width < 60 || area.height < 20 {
         put(
             f.buffer_mut(),
@@ -102,6 +106,7 @@ pub fn draw(f: &mut Frame, app: &mut App) {
     }
     draw_footer(f.buffer_mut(), app, footer);
     if app.modal.is_some() {
+        app.modal_hits_from.set(app.hits.borrow().len());
         draw_modal(f.buffer_mut(), app, area);
     }
 }
@@ -434,6 +439,18 @@ fn draw_footer(buf: &mut Buffer, app: &App, area: Rect) {
                 .bg(if active { t.cyan } else { t.accent }),
             area.right(),
         );
+        let fkey = match scr {
+            Screen::Help => 1,
+            Screen::Pattern => 2,
+            Screen::Instruments => 3,
+            Screen::Orders => 4,
+            Screen::Settings => 12,
+        };
+        hit(
+            app,
+            Rect::new(x, area.y, (k.len() + label.len()) as u16, 1),
+            key_zone(KeyCode::F(fkey)),
+        );
         x += k.len() as u16;
         let s = format!("{label} ");
         put(
@@ -449,13 +466,23 @@ fn draw_footer(buf: &mut Buffer, app: &App, area: Rect) {
         x += s.len() as u16;
     }
     let extra = "F5 Play F6 Pat F8 Stop ^S Save ^E Export ^Q Quit";
-    put(
+    let ctrl = |c| Zone::Key(KeyCode::Char(c), KeyModifiers::CONTROL);
+    hint(
         buf,
+        app,
         x + 1,
         area.y,
         extra,
         Style::default().fg(t.dim).bg(t.panel),
         area.right(),
+        &[
+            ("F5 Play", key_zone(KeyCode::F(5))),
+            ("F6 Pat", key_zone(KeyCode::F(6))),
+            ("F8 Stop", key_zone(KeyCode::F(8))),
+            ("^S Save", ctrl('s')),
+            ("^E Export", ctrl('e')),
+            ("^Q Quit", ctrl('q')),
+        ],
     );
     x += extra.len() as u16 + 2;
     if let Some((m, _)) = &app.message {
@@ -472,6 +499,39 @@ fn draw_footer(buf: &mut Buffer, app: &App, area: Rect) {
                 .add_modifier(Modifier::BOLD),
             area.right(),
         );
+    }
+}
+
+/// Records a clickable region for this frame (see `App::on_mouse`).
+pub fn hit(app: &App, rect: Rect, zone: Zone) {
+    if rect.width > 0 && rect.height > 0 {
+        app.hits.borrow_mut().push(Hit { rect, zone });
+    }
+}
+
+fn key_zone(code: KeyCode) -> Zone {
+    Zone::Key(code, KeyModifiers::NONE)
+}
+
+/// Draws a one-line hint and makes the named parts of it clickable.
+#[allow(clippy::too_many_arguments)]
+fn hint(
+    buf: &mut Buffer,
+    app: &App,
+    x: u16,
+    y: u16,
+    text: &str,
+    style: Style,
+    max_x: u16,
+    buttons: &[(&str, Zone)],
+) {
+    put(buf, x, y, text, style, max_x);
+    for (part, zone) in buttons {
+        if let Some(byte) = text.find(part) {
+            let bx = x + text[..byte].chars().count() as u16;
+            let w = (part.chars().count() as u16).min(max_x.saturating_sub(bx));
+            hit(app, Rect::new(bx, y, w, 1), *zone);
+        }
     }
 }
 
@@ -493,7 +553,9 @@ fn draw_modal(buf: &mut Buffer, app: &App, area: Rect) {
     let sel = t.cursor();
     match modal {
         Modal::ConfirmQuit => {
-            let r = bevel(buf, centered(area, 50, 5), t, Some("Quit"));
+            let b = centered(area, 50, 5);
+            hit(app, b, Zone::ModalBox);
+            let r = bevel(buf, b, t, Some("Quit"));
             put(
                 buf,
                 r.x + 1,
@@ -502,17 +564,25 @@ fn draw_modal(buf: &mut Buffer, app: &App, area: Rect) {
                 txt,
                 r.right(),
             );
-            put(
+            hint(
                 buf,
+                app,
                 r.x + 1,
                 r.y + 2,
                 "Y = quit   S = save & quit   any key = cancel",
                 t.label(),
                 r.right(),
+                &[
+                    ("Y = quit", key_zone(KeyCode::Char('y'))),
+                    ("S = save & quit", key_zone(KeyCode::Char('s'))),
+                    ("any key = cancel", key_zone(KeyCode::Esc)),
+                ],
             );
         }
         Modal::ConfirmNew => {
-            let r = bevel(buf, centered(area, 50, 5), t, Some("New song"));
+            let b = centered(area, 50, 5);
+            hit(app, b, Zone::ModalBox);
+            let r = bevel(buf, b, t, Some("New song"));
             put(
                 buf,
                 r.x + 1,
@@ -521,17 +591,24 @@ fn draw_modal(buf: &mut Buffer, app: &App, area: Rect) {
                 txt,
                 r.right(),
             );
-            put(
+            hint(
                 buf,
+                app,
                 r.x + 1,
                 r.y + 2,
                 "Y = yes   any key = cancel",
                 t.label(),
                 r.right(),
+                &[
+                    ("Y = yes", key_zone(KeyCode::Char('y'))),
+                    ("any key = cancel", key_zone(KeyCode::Esc)),
+                ],
             );
         }
         Modal::Prompt(p) => {
-            let r = bevel(buf, centered(area, 64, 5), t, Some(&p.title));
+            let b = centered(area, 64, 5);
+            hit(app, b, Zone::ModalBox);
+            let r = bevel(buf, b, t, Some(&p.title));
             fill(
                 buf,
                 Rect::new(r.x + 1, r.y + 1, r.width - 2, 1),
@@ -552,25 +629,37 @@ fn draw_modal(buf: &mut Buffer, app: &App, area: Rect) {
                 Style::default().fg(t.cyan).bg(t.bg),
                 r.right() - 1,
             );
-            put(
+            hint(
                 buf,
+                app,
                 r.x + 1,
                 r.y + 2,
                 "Enter = OK   Esc = cancel   ^U = clear",
                 t.label(),
                 r.right(),
+                &[
+                    ("Enter = OK", key_zone(KeyCode::Enter)),
+                    ("Esc = cancel", key_zone(KeyCode::Esc)),
+                    (
+                        "^U = clear",
+                        Zone::Key(KeyCode::Char('u'), KeyModifiers::CONTROL),
+                    ),
+                ],
             );
         }
         Modal::Picker(p) => {
             let title = format!("Presets → instrument {:02}", p.slot + 1);
-            let r = bevel(
-                buf,
-                centered(area, 76, area.height.saturating_sub(4).min(30)),
-                t,
-                Some(&title),
-            );
+            let b = centered(area, 76, area.height.saturating_sub(4).min(30));
+            hit(app, b, Zone::ModalBox);
+            let r = bevel(buf, b, t, Some(&title));
             let cats = crate::app::Picker::categories();
             let dim = Style::default().fg(t.dim).bg(t.panel);
+            let cats_h = (cats.len() as u16).min(r.height.saturating_sub(3));
+            hit(
+                app,
+                Rect::new(r.x + 1, r.y + 1, 20, cats_h),
+                Zone::PickerCats,
+            );
             for (i, c) in cats.iter().enumerate() {
                 let y = r.y + 1 + i as u16;
                 if y >= r.bottom() - 2 {
@@ -602,6 +691,12 @@ fn draw_modal(buf: &mut Buffer, app: &App, area: Rect) {
                 };
                 put(buf, lx, r.y + 1, msg, dim, r.right() - 1);
             }
+            let shown = names.len().saturating_sub(top).min(list_h) as u16;
+            hit(
+                app,
+                Rect::new(lx, r.y + 1, 26, shown),
+                Zone::PickerList { top },
+            );
             for (i, n) in names.iter().enumerate().skip(top).take(list_h) {
                 let y = r.y + 1 + (i - top) as u16;
                 let st = if i == p.cursor {
@@ -679,13 +774,18 @@ fn draw_modal(buf: &mut Buffer, app: &App, area: Rect) {
                     );
                 }
             }
-            put(
+            hint(
                 buf,
+                app,
                 r.x + 1,
                 r.bottom() - 1,
                 "◂▸ category · ▴▾ preset · Enter use · Esc cancel · ^W saves user preset",
                 dim,
                 r.right(),
+                &[
+                    ("Enter use", key_zone(KeyCode::Enter)),
+                    ("Esc cancel", key_zone(KeyCode::Esc)),
+                ],
             );
         }
         Modal::Browser(b) => {
@@ -695,7 +795,9 @@ fn draw_modal(buf: &mut Buffer, app: &App, area: Rect) {
                     format!("Load sample into instrument {:02}", i + 1)
                 }
             };
-            let r = bevel(buf, centered(area, 72, area.height - 4), t, Some(&title));
+            let b2 = centered(area, 72, area.height - 4);
+            hit(app, b2, Zone::ModalBox);
+            let r = bevel(buf, b2, t, Some(&title));
             put(
                 buf,
                 r.x + 1,
@@ -709,6 +811,12 @@ fn draw_modal(buf: &mut Buffer, app: &App, area: Rect) {
                 .cursor
                 .saturating_sub(list_h / 2)
                 .min(b.entries.len().saturating_sub(list_h));
+            let shown = b.entries.len().saturating_sub(top).min(list_h) as u16;
+            hit(
+                app,
+                Rect::new(r.x + 1, r.y + 1, r.width.saturating_sub(2), shown),
+                Zone::BrowserList { top },
+            );
             for (i, (name, is_dir)) in b.entries.iter().enumerate().skip(top).take(list_h) {
                 let y = r.y + 1 + (i - top) as u16;
                 let label = if *is_dir {
@@ -726,17 +834,31 @@ fn draw_modal(buf: &mut Buffer, app: &App, area: Rect) {
                 fill(buf, Rect::new(r.x + 1, y, r.width - 2, 1), style);
                 put(buf, r.x + 2, y, &label, style, r.right() - 1);
             }
-            put(
+            hint(
                 buf,
+                app,
                 r.x + 1,
                 r.bottom() - 1,
                 "Enter open · Backspace up · ~ home · letter jump · Esc cancel",
                 Style::default().fg(t.dim).bg(t.panel),
                 r.right(),
+                &[
+                    ("Enter open", key_zone(KeyCode::Enter)),
+                    ("Backspace up", key_zone(KeyCode::Backspace)),
+                    ("~ home", key_zone(KeyCode::Char('~'))),
+                    ("Esc cancel", key_zone(KeyCode::Esc)),
+                ],
             );
         }
         Modal::Export(d) => {
-            let r = bevel(buf, centered(area, 60, 10), t, Some("Export audio"));
+            let b = centered(area, 60, 10);
+            hit(app, b, Zone::ModalBox);
+            let r = bevel(buf, b, t, Some("Export audio"));
+            hit(
+                app,
+                Rect::new(r.x + 1, r.y + 1, r.width.saturating_sub(2), 4),
+                Zone::ExportField { value_x: r.x + 16 },
+            );
             let fields = [
                 (
                     "Format",
@@ -775,17 +897,24 @@ fn draw_modal(buf: &mut Buffer, app: &App, area: Rect) {
                 Style::default().fg(t.dim).bg(t.panel),
                 r.right(),
             );
-            put(
+            hint(
                 buf,
+                app,
                 r.x + 2,
                 r.y + 7,
                 "↑↓ field · ◂▸ change · type name · Enter export · Esc",
                 t.label(),
                 r.right(),
+                &[
+                    ("Enter export", key_zone(KeyCode::Enter)),
+                    ("Esc", key_zone(KeyCode::Esc)),
+                ],
             );
         }
         Modal::Exporting(job) => {
-            let r = bevel(buf, centered(area, 60, 6), t, Some("Exporting"));
+            let b = centered(area, 60, 6);
+            hit(app, b, Zone::ModalBox);
+            let r = bevel(buf, b, t, Some("Exporting"));
             put(
                 buf,
                 r.x + 1,
@@ -811,13 +940,15 @@ fn draw_modal(buf: &mut Buffer, app: &App, area: Rect) {
                     .set_symbol(s)
                     .set_style(Style::default().fg(c).bg(t.panel));
             }
-            put(
+            hint(
                 buf,
+                app,
                 r.x + 1,
                 r.y + 3,
                 &format!("{:.0}%   Esc = cancel", pm * 100.0),
                 t.label(),
                 r.right(),
+                &[("Esc = cancel", key_zone(KeyCode::Esc))],
             );
         }
     }
@@ -920,5 +1051,139 @@ mod tests {
         assert!(app.dirty);
         app.on_key(ctrl('z'));
         assert_eq!(app.song.instruments[0].name, "Init Synth", "one undo step");
+    }
+
+    fn mouse(app: &mut app::App, kind: ratatui::crossterm::event::MouseEventKind, x: u16, y: u16) {
+        app.on_mouse(ratatui::crossterm::event::MouseEvent {
+            kind,
+            column: x,
+            row: y,
+            modifiers: KeyModifiers::NONE,
+        });
+    }
+
+    fn find_hit(app: &app::App, f: impl Fn(&crate::app::Zone) -> bool) -> crate::app::Hit {
+        *app.hits
+            .borrow()
+            .iter()
+            .rev()
+            .find(|h| f(&h.zone))
+            .expect("zone drawn")
+    }
+
+    #[test]
+    fn mouse_drives_pattern_instruments_picker_and_dialogs() {
+        use crate::app::Zone;
+        use ratatui::crossterm::event::{MouseButton, MouseEventKind as M};
+        let (down, up) = (M::Down(MouseButton::Left), M::Up(MouseButton::Left));
+        let mut app = app::build(crate::song::biscaynenights::demo_song(), None);
+        let mut term = Terminal::new(TestBackend::new(150, 46)).unwrap();
+        let mut draw = |app: &mut app::App| {
+            term.draw(|f| super::draw(f, app)).unwrap();
+        };
+
+        // pattern: click a cell, drag a block, wheel, right-click mutes
+        draw(&mut app);
+        let g = find_hit(&app, |z| matches!(z, Zone::PatternGrid { .. })).rect;
+        let cell_x =
+            |ch: u16, off: u16| g.x + super::pattern::ROWNUM_W + ch * super::pattern::CH_W + off;
+        mouse(&mut app, down, cell_x(2, 5), g.y + 5);
+        assert_eq!((app.cur_ch, app.cur_row, app.cur_col), (2, 5, 2));
+        mouse(&mut app, M::Drag(MouseButton::Left), cell_x(3, 1), g.y + 9);
+        mouse(&mut app, up, cell_x(3, 1), g.y + 9);
+        let sel = app.selection().expect("block selected");
+        assert_eq!((sel.ch0, sel.row0, sel.ch1, sel.row1), (2, 5, 3, 9));
+        draw(&mut app);
+        mouse(&mut app, M::ScrollDown, cell_x(3, 1), g.y + 9);
+        assert_eq!(app.cur_row, 11);
+        let muted = app.song.channel_settings[0].mute;
+        let h = find_hit(&app, |z| matches!(z, Zone::ChannelHeader { .. })).rect;
+        mouse(
+            &mut app,
+            M::Down(MouseButton::Right),
+            h.x + super::pattern::ROWNUM_W + 3,
+            h.y,
+        );
+        assert_ne!(app.song.channel_settings[0].mute, muted);
+        assert_eq!(app.cur_ch, 0);
+
+        // footer switches screens
+        let f3 = find_hit(&app, |z| *z == Zone::Key(KeyCode::F(3), KeyModifiers::NONE)).rect;
+        mouse(&mut app, down, f3.x + 1, f3.y);
+        assert_eq!(app.screen, Screen::Instruments);
+
+        // instruments: pick from the list, drag a slider, undo it
+        draw(&mut app);
+        let l = find_hit(&app, |z| matches!(z, Zone::InstList { .. })).rect;
+        mouse(&mut app, down, l.x + 5, l.y + 3);
+        mouse(&mut app, up, l.x + 5, l.y + 3);
+        assert_eq!(app.cur_inst, 4);
+        draw(&mut app);
+        let ph = find_hit(&app, |z| matches!(z, Zone::Param { .. }));
+        let Zone::Param {
+            top,
+            slider_x,
+            slider_w,
+        } = ph.zone
+        else {
+            unreachable!()
+        };
+        let inst = app.song.instruments[3].clone();
+        let params = crate::instrument::params::params_for(&inst);
+        let row = (top..params.len())
+            .find(|&i| params[i].fraction(&inst).is_some_and(|f| f < 0.9))
+            .expect("a slider param");
+        let py = ph.rect.y + (row - top) as u16;
+        mouse(&mut app, down, slider_x + slider_w - 1, py);
+        assert_eq!(app.param_cursor, row);
+        let f = |a: &app::App| params[row].fraction(&a.song.instruments[3]).unwrap();
+        assert!(
+            (f(&app) - 1.0).abs() < 0.02,
+            "clicked the slider's end: {}",
+            f(&app)
+        );
+        mouse(&mut app, M::Drag(MouseButton::Left), slider_x, py);
+        assert!(f(&app) < 0.02, "dragged to the start: {}", f(&app));
+        mouse(&mut app, up, slider_x, py);
+        app.on_key(KeyEvent::new(KeyCode::Char('z'), KeyModifiers::CONTROL));
+        assert_eq!(
+            params[row].display(&app.song.instruments[3]),
+            params[row].display(&inst),
+            "a click-and-drag is one undo step"
+        );
+
+        // double-click an instrument opens the preset picker; click a category and a preset
+        let empty = std::env::temp_dir().join(format!("tkk-no-presets-m{}", std::process::id()));
+        // SAFETY: tests in this module set it to an empty dir, so concurrent writes agree
+        unsafe { std::env::set_var("TRACKKING_PRESETS", &empty) };
+        draw(&mut app);
+        mouse(&mut app, down, l.x + 5, l.y);
+        mouse(&mut app, down, l.x + 5, l.y);
+        assert!(matches!(app.modal, Some(app::Modal::Picker(_))));
+        assert_eq!(app.cur_inst, 1);
+        let original = app.song.instruments[0].name.clone();
+        draw(&mut app);
+        let c = find_hit(&app, |z| *z == Zone::PickerCats).rect;
+        mouse(&mut app, down, c.x + 2, c.y + 1);
+        draw(&mut app);
+        let pl = find_hit(&app, |z| matches!(z, Zone::PickerList { .. })).rect;
+        mouse(&mut app, down, pl.x + 2, pl.y + 2);
+        let Some(app::Modal::Picker(p)) = &app.modal else {
+            panic!("picker open")
+        };
+        assert_eq!((p.cat, p.cursor), (1, 2));
+        assert_eq!(app.song.instruments[0].name, p.names()[2], "auditioned");
+        // a click outside the dialog cancels it
+        mouse(&mut app, down, 0, 0);
+        assert!(app.modal.is_none());
+        assert_eq!(app.song.instruments[0].name, original);
+
+        // dialog buttons
+        app.dirty = true;
+        app.on_key(KeyEvent::new(KeyCode::Char('q'), KeyModifiers::CONTROL));
+        draw(&mut app);
+        let cancel = find_hit(&app, |z| *z == Zone::Key(KeyCode::Esc, KeyModifiers::NONE)).rect;
+        mouse(&mut app, down, cancel.x, cancel.y);
+        assert!(app.modal.is_none() && !app.quit);
     }
 }

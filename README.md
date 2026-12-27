@@ -77,6 +77,25 @@ git tag -a v0.2.0 -m "Trackking 0.2.0" && git push --follow-tags
 
 Press F1 in the app for the full list.
 
+### Mouse
+
+Everything works from the keyboard, and the mouse works too:
+
+- **Footer**: click F1–F12 to switch screens; click F5 Play, F6 Pat, F8 Stop, ^S Save, ^E Export or ^Q Quit.
+- **Pattern**: click a cell to move the cursor (to that exact column); drag, or Shift-click, to select a
+  block. The wheel scrolls rows; Shift+wheel or a horizontal scroll moves between channels. Right-click a
+  channel to mute it (Shift+right-click solos); double-clicking a channel header also mutes it.
+- **Instruments**: click an instrument to select it; double-click opens the preset picker. Click or drag a
+  slider to set it, click `◂`/`▸` to step a choice, and use the wheel over a value to nudge it
+  (Shift = coarse). A click-and-drag or a quick run of wheel ticks is a single undo step.
+- **Song & setup**: click an order (double-click edits that pattern) or a song setting (click `◂`/`▸`
+  or use the wheel to change it); double-click a setup item to apply it.
+- **Dialogs**: click a preset to audition it and double-click to use it; double-click files in the browser;
+  the hint lines (Enter / Esc / Y …) are buttons, and clicking outside a dialog cancels it.
+
+In terminals that capture the mouse, hold Shift (iTerm2/most Linux terminals) or Option
+(Terminal.app) while dragging to select text the usual way.
+
 ## Song format
 
 `.tkk` files are zstd-compressed [RON](https://github.com/ron-rs/ron) text. Samples are embedded,

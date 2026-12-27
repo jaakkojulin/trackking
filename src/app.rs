@@ -7,7 +7,12 @@ use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
-use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
+use std::cell::{Cell as StdCell, RefCell};
+
+use ratatui::crossterm::event::{
+    KeyCode, KeyEvent, KeyEventKind, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
+};
+use ratatui::layout::Rect;
 use rtrb::{Consumer, Producer};
 
 use crate::audio::Audio;
@@ -187,6 +192,68 @@ pub enum Modal {
     Picker(Box<Picker>),
 }
 
+/// What a clickable screen region means. The UI records these while drawing each frame,
+/// so mouse handling always matches what is on screen.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Zone {
+    /// A button: clicking it replays this key (footer shortcuts, dialog answers).
+    Key(KeyCode, KeyModifiers),
+    /// Pattern cells; `top` is the first visible row.
+    PatternGrid {
+        top: usize,
+        ch_scroll: usize,
+    },
+    ChannelHeader {
+        ch_scroll: usize,
+    },
+    InstList {
+        top: usize,
+    },
+    /// Parameter rows; the value slider (or ◂ value ▸) starts at `slider_x`.
+    Param {
+        top: usize,
+        slider_x: u16,
+        slider_w: u16,
+    },
+    OrderList {
+        top: usize,
+    },
+    /// Song settings rows; values start at `value_x`.
+    SongField {
+        value_x: u16,
+    },
+    Setting {
+        top: usize,
+    },
+    PickerCats,
+    PickerList {
+        top: usize,
+    },
+    BrowserList {
+        top: usize,
+    },
+    /// Export dialog fields (one per row); values start at `value_x`.
+    ExportField {
+        value_x: u16,
+    },
+    /// The open dialog's frame: clicks inside it never cancel it.
+    ModalBox,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct Hit {
+    pub rect: Rect,
+    pub zone: Zone,
+}
+
+#[derive(Clone, Copy)]
+enum Drag {
+    /// block selection in the pattern, anchored at (channel, row)
+    Select(usize, usize),
+    /// dragging a parameter slider
+    Slider { slider_x: u16, slider_w: u16 },
+}
+
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub struct Sel {
     pub ch0: usize,
@@ -258,6 +325,14 @@ pub struct App {
     pub edit_mode: bool,
     pub follow: bool,
     pub sel_anchor: Option<(usize, usize)>,
+    /// clickable regions of the last frame, topmost last
+    pub hits: RefCell<Vec<Hit>>,
+    /// index in `hits` where the open dialog's regions start
+    pub modal_hits_from: StdCell<usize>,
+    drag: Option<Drag>,
+    last_click: Option<(Instant, u16, u16)>,
+    /// last wheel target and time, so a burst of wheel ticks is one undo step
+    last_wheel: Option<(Instant, Zone, usize)>,
     pub sel: Option<Sel>,
     clipboard: Option<Clip>,
     undo: Vec<Song>,
@@ -332,6 +407,11 @@ impl App {
             edit_mode: true,
             follow: true,
             sel_anchor: None,
+            hits: RefCell::new(Vec::new()),
+            modal_hits_from: StdCell::new(0),
+            drag: None,
+            last_click: None,
+            last_wheel: None,
             sel: None,
             clipboard: None,
             undo: Vec::new(),
@@ -978,6 +1058,407 @@ impl App {
                     self.screen = Screen::Pattern;
                 }
             }
+        }
+    }
+
+    /// Loads the picker's highlighted preset into its slot so it can be heard.
+    fn audition(&mut self, p: &Picker) {
+        self.send(Command::AllNotesOff);
+        match p.current() {
+            Some(Ok(inst)) => self.song.instruments[p.slot] = inst,
+            Some(Err(e)) => self.msg(format!("Can't load preset: {e}")),
+            None => self.song.instruments[p.slot] = p.original.clone(),
+        }
+        self.audio_dirty = true;
+    }
+
+    // ---------------------------------------------------------------- mouse
+
+    /// Replays a key press, so buttons and double-clicks share the keyboard's code paths.
+    fn press(&mut self, code: KeyCode, mods: KeyModifiers) {
+        self.on_key(KeyEvent::new(code, mods));
+    }
+
+    pub fn on_mouse(&mut self, m: MouseEvent) {
+        let (x, y) = (m.column, m.row);
+        let hits = self.hits.borrow().clone();
+        // with a dialog open, only its own regions respond
+        let from = if self.modal.is_some() {
+            self.modal_hits_from.get().min(hits.len())
+        } else {
+            0
+        };
+        let at = |x: u16, y: u16| {
+            hits[from..]
+                .iter()
+                .rev()
+                .find(|h| h.rect.contains(ratatui::layout::Position::new(x, y)))
+                .copied()
+        };
+        let hit = at(x, y);
+        let shift = m.modifiers.contains(KeyModifiers::SHIFT);
+        match m.kind {
+            MouseEventKind::Down(MouseButton::Left) => {
+                let now = Instant::now();
+                let double = self.last_click.is_some_and(|(t, lx, ly)| {
+                    now.duration_since(t) < Duration::from_millis(400) && lx == x && ly == y
+                });
+                self.last_click = if double { None } else { Some((now, x, y)) };
+                self.drag = None;
+                match hit {
+                    Some(h) => self.click(h, x, y, double, shift),
+                    // a click outside a dialog dismisses it, like Esc (but never aborts an export)
+                    None if self.modal.is_some()
+                        && !matches!(self.modal, Some(Modal::Exporting(_))) =>
+                    {
+                        self.press(KeyCode::Esc, KeyModifiers::NONE)
+                    }
+                    None => {}
+                }
+            }
+            MouseEventKind::Down(MouseButton::Right) => {
+                if let Some(Hit {
+                    rect,
+                    zone: Zone::ChannelHeader { ch_scroll } | Zone::PatternGrid { ch_scroll, .. },
+                }) = hit
+                    && let Some(ch) = self.channel_at(rect, ch_scroll, x)
+                {
+                    // right-click a channel: mute; with Shift: solo
+                    self.cur_ch = ch;
+                    self.toggle_mute(shift);
+                }
+            }
+            MouseEventKind::Drag(MouseButton::Left) => match self.drag {
+                Some(Drag::Select(ch0, row0)) => {
+                    let grid = hits[from..].iter().rev().find_map(|h| match h.zone {
+                        Zone::PatternGrid { top, ch_scroll } => Some((h.rect, top, ch_scroll)),
+                        _ => None,
+                    });
+                    if let Some((rect, top, ch_scroll)) = grid {
+                        // past the top or bottom edge, scroll one row at a time
+                        let row = if y < rect.y {
+                            top.saturating_sub(1)
+                        } else if y >= rect.bottom() {
+                            top + rect.height as usize
+                        } else {
+                            top + (y - rect.y) as usize
+                        };
+                        let xc = x.clamp(rect.x, rect.right().saturating_sub(1));
+                        let ch = self.channel_at(rect, ch_scroll, xc).unwrap_or(self.cur_ch);
+                        let row = row.min(self.pattern_rows() - 1);
+                        self.cur_row = row;
+                        self.cur_ch = ch;
+                        if (ch, row) != (ch0, row0) {
+                            self.sel = Some(Sel::norm((ch0, row0), (ch, row)));
+                        }
+                    }
+                }
+                Some(Drag::Slider { slider_x, slider_w }) => {
+                    self.set_param_from_x(x, slider_x, slider_w);
+                    self.changed();
+                }
+                None => {}
+            },
+            MouseEventKind::Up(_) => self.drag = None,
+            MouseEventKind::ScrollUp | MouseEventKind::ScrollDown => {
+                let up = m.kind == MouseEventKind::ScrollUp;
+                if let Some(h) = hit {
+                    self.wheel(h, x, y, if up { -1 } else { 1 }, shift);
+                }
+            }
+            MouseEventKind::ScrollLeft | MouseEventKind::ScrollRight => {
+                if matches!(
+                    hit.map(|h| h.zone),
+                    Some(Zone::PatternGrid { .. } | Zone::ChannelHeader { .. })
+                ) {
+                    let d = if m.kind == MouseEventKind::ScrollLeft {
+                        -1
+                    } else {
+                        1
+                    };
+                    self.move_channel(d);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    /// Channel under column `x` of a pattern-grid or channel-header region (both start with
+    /// the row-number column).
+    fn channel_at(&self, rect: Rect, ch_scroll: usize, x: u16) -> Option<usize> {
+        use crate::ui::pattern::{CH_W, ROWNUM_W};
+        let gx = rect.x + ROWNUM_W;
+        if x < gx {
+            return None;
+        }
+        let ch = ch_scroll + ((x - gx) / CH_W) as usize;
+        (ch < self.song.channels).then_some(ch)
+    }
+
+    fn move_channel(&mut self, d: i32) {
+        let n = self.song.channels as i32;
+        self.cur_ch = (self.cur_ch as i32 + d).clamp(0, n - 1) as usize;
+    }
+
+    fn click(&mut self, h: Hit, x: u16, y: u16, double: bool, shift: bool) {
+        let dy = (y - h.rect.y) as usize;
+        let none = KeyModifiers::NONE;
+        match h.zone {
+            Zone::Key(code, mods) => self.press(code, mods),
+            Zone::ModalBox => {}
+            Zone::PatternGrid { top, ch_scroll } => {
+                use crate::ui::pattern::{CH_W, COLS, ROWNUM_W};
+                let row = (top + dy).min(self.pattern_rows() - 1);
+                let ch = self.channel_at(h.rect, ch_scroll, x);
+                if shift {
+                    // extend a block from the cursor to the click
+                    let a = self.sel_anchor.unwrap_or((self.cur_ch, self.cur_row));
+                    self.sel_anchor = Some(a);
+                    let ch = ch.unwrap_or(self.cur_ch);
+                    self.sel = Some(Sel::norm(a, (ch, row)));
+                    self.cur_row = row;
+                    self.cur_ch = ch;
+                    return;
+                }
+                self.cur_row = row;
+                self.sel = None;
+                self.sel_anchor = None;
+                if let Some(ch) = ch {
+                    self.cur_ch = ch;
+                    let within = (x - h.rect.x - ROWNUM_W) % CH_W;
+                    self.cur_col = COLS.iter().rposition(|(o, _)| *o <= within).unwrap_or(0);
+                }
+                self.drag = Some(Drag::Select(self.cur_ch, row));
+            }
+            Zone::ChannelHeader { ch_scroll } => {
+                if let Some(ch) = self.channel_at(h.rect, ch_scroll, x) {
+                    self.cur_ch = ch;
+                    if double {
+                        self.toggle_mute(false);
+                    }
+                }
+            }
+            Zone::InstList { top } => {
+                self.cur_inst = (top + dy + 1).min(MAX_INSTRUMENTS) as u8;
+                self.inst_focus = Focus::Left;
+                if double {
+                    self.open_picker();
+                }
+            }
+            Zone::Param {
+                top,
+                slider_x,
+                slider_w,
+            } => {
+                let idx = (self.cur_inst.max(1) - 1) as usize;
+                let params = params_for(&self.song.instruments[idx]);
+                let Some(&p) = params.get(top + dy) else {
+                    return;
+                };
+                self.param_cursor = top + dy;
+                self.inst_focus = Focus::Right;
+                if x < slider_x {
+                    if double {
+                        self.press(KeyCode::Enter, none);
+                    }
+                    return;
+                }
+                if p.fraction(&self.song.instruments[idx]).is_some() {
+                    if x < slider_x + slider_w {
+                        self.snapshot();
+                        self.set_param_from_x(x, slider_x, slider_w);
+                        self.drag = Some(Drag::Slider { slider_x, slider_w });
+                    }
+                } else {
+                    // ◂ value ▸: the left arrow steps back, anything else steps forward
+                    let code = if x <= slider_x + 1 {
+                        KeyCode::Left
+                    } else {
+                        KeyCode::Right
+                    };
+                    self.press(code, none);
+                }
+            }
+            Zone::OrderList { top } => {
+                self.order_cursor = (top + dy).min(self.song.orders.len());
+                self.order_focus = Focus::Left;
+                self.order_typed = None;
+                if double {
+                    self.press(KeyCode::Enter, none);
+                }
+            }
+            Zone::SongField { value_x } => {
+                if dy >= Self::SONG_FIELDS.len() {
+                    return;
+                }
+                self.song_field = dy;
+                self.order_focus = Focus::Right;
+                if dy == 0 {
+                    if double || x >= value_x {
+                        self.press(KeyCode::Enter, none);
+                    }
+                } else if x >= value_x {
+                    let code = if x <= value_x + 1 {
+                        KeyCode::Left
+                    } else {
+                        KeyCode::Right
+                    };
+                    self.press(code, none);
+                }
+            }
+            Zone::Setting { top } => {
+                let i = top + dy;
+                if matches!(
+                    self.settings_items.get(i),
+                    None | Some(SettingItem::Header(_))
+                ) {
+                    return;
+                }
+                self.settings_cursor = i;
+                if double {
+                    self.press(KeyCode::Enter, none);
+                }
+            }
+            Zone::PickerCats => {
+                if let Some(Modal::Picker(mut p)) = self.modal.take() {
+                    if dy < Picker::categories().len() && dy != p.cat {
+                        p.cat = dy;
+                        p.cursor = 0;
+                        self.audition(&p);
+                    }
+                    self.modal = Some(Modal::Picker(p));
+                }
+            }
+            Zone::PickerList { top } => {
+                if let Some(Modal::Picker(mut p)) = self.modal.take() {
+                    let i = top + dy;
+                    let moved = i != p.cursor && i < p.names().len();
+                    if moved {
+                        p.cursor = i;
+                        self.audition(&p);
+                    }
+                    self.modal = Some(Modal::Picker(p));
+                    if double {
+                        self.press(KeyCode::Enter, none);
+                    }
+                }
+            }
+            Zone::BrowserList { top } => {
+                if let Some(Modal::Browser(b)) = &mut self.modal {
+                    b.cursor = (top + dy).min(b.entries.len().saturating_sub(1));
+                    if double {
+                        self.press(KeyCode::Enter, none);
+                    }
+                }
+            }
+            Zone::ExportField { value_x } => {
+                if let Some(Modal::Export(d)) = &mut self.modal {
+                    d.field = dy.min(3);
+                    if dy < 3 && x >= value_x {
+                        let code = if x <= value_x + 1 {
+                            KeyCode::Left
+                        } else {
+                            KeyCode::Right
+                        };
+                        self.press(code, none);
+                    }
+                }
+            }
+        }
+    }
+
+    /// Mouse wheel: `d` is -1 (up) or +1 (down). Over values it adjusts them (up = more).
+    fn wheel(&mut self, h: Hit, x: u16, y: u16, d: i32, shift: bool) {
+        let dy = (y - h.rect.y) as usize;
+        match h.zone {
+            Zone::PatternGrid { .. } if shift => self.move_channel(d),
+            Zone::PatternGrid { .. } => self.move_row(d as isize * 2),
+            Zone::ChannelHeader { .. } => self.move_channel(d),
+            Zone::InstList { .. } => {
+                self.cur_inst = (self.cur_inst as i32 + d).clamp(1, MAX_INSTRUMENTS as i32) as u8
+            }
+            Zone::Param { top, slider_x, .. } if x >= slider_x => {
+                let idx = (self.cur_inst.max(1) - 1) as usize;
+                let params = params_for(&self.song.instruments[idx]);
+                if let Some(&p) = params.get(top + dy) {
+                    self.param_cursor = top + dy;
+                    self.inst_focus = Focus::Right;
+                    self.undo_step_for_wheel(h.zone, top + dy);
+                    p.adjust(&mut self.song.instruments[idx], -d, shift);
+                }
+            }
+            Zone::Param { .. } => {
+                let n =
+                    params_for(&self.song.instruments[(self.cur_inst.max(1) - 1) as usize]).len();
+                self.param_cursor = (self.param_cursor as i32 + d).clamp(0, n as i32 - 1) as usize;
+                self.inst_focus = Focus::Right;
+            }
+            Zone::OrderList { .. } => {
+                self.order_cursor =
+                    (self.order_cursor as i32 + d).clamp(0, self.song.orders.len() as i32) as usize;
+                self.order_typed = None;
+            }
+            Zone::SongField { value_x } if x >= value_x && dy > 0 => {
+                if dy < Self::SONG_FIELDS.len() {
+                    self.song_field = dy;
+                    self.order_focus = Focus::Right;
+                    if dy != 9 && dy != 10 {
+                        self.undo_step_for_wheel(h.zone, dy);
+                    }
+                    self.adjust_song_field(dy, -d, shift);
+                }
+            }
+            Zone::SongField { .. } | Zone::Setting { .. } => {
+                let code = if d < 0 { KeyCode::Up } else { KeyCode::Down };
+                self.press(code, KeyModifiers::NONE);
+            }
+            Zone::PickerCats => {
+                let code = if d < 0 { KeyCode::Left } else { KeyCode::Right };
+                self.press(code, KeyModifiers::NONE);
+            }
+            Zone::PickerList { .. } | Zone::BrowserList { .. } => {
+                let code = if d < 0 { KeyCode::Up } else { KeyCode::Down };
+                self.press(code, KeyModifiers::NONE);
+            }
+            Zone::ExportField { .. } => {
+                let code = if d < 0 { KeyCode::Right } else { KeyCode::Left };
+                if let Some(Modal::Export(e)) = &mut self.modal {
+                    e.field = dy.min(3);
+                }
+                self.press(code, KeyModifiers::NONE);
+            }
+            _ => {}
+        }
+    }
+
+    /// A burst of wheel ticks on the same value is one undo step.
+    fn undo_step_for_wheel(&mut self, zone: Zone, item: usize) {
+        let now = Instant::now();
+        let same = self.last_wheel.is_some_and(|(t, z, i)| {
+            z == zone && i == item && now.duration_since(t) < Duration::from_millis(1500)
+        });
+        if same {
+            self.changed();
+        } else {
+            self.snapshot();
+        }
+        self.last_wheel = Some((now, zone, item));
+    }
+
+    fn set_param_from_x(&mut self, x: u16, slider_x: u16, slider_w: u16) {
+        let idx = (self.cur_inst.max(1) - 1) as usize;
+        let params = params_for(&self.song.instruments[idx]);
+        if let Some(&p) = params.get(self.param_cursor) {
+            // centre of the clicked cell, so the last cell reaches 100%
+            let f = (x.saturating_sub(slider_x) as f32 + 0.5) / slider_w.max(1) as f32;
+            let f = if x + 1 >= slider_x + slider_w {
+                1.0
+            } else if x <= slider_x {
+                0.0
+            } else {
+                f
+            };
+            p.set_fraction(&mut self.song.instruments[idx], f);
         }
     }
 
@@ -1816,13 +2297,7 @@ impl App {
                     }
                 }
                 if moved {
-                    self.send(Command::AllNotesOff);
-                    match p.current() {
-                        Some(Ok(inst)) => self.song.instruments[p.slot] = inst,
-                        Some(Err(e)) => self.msg(format!("Can't load preset: {e}")),
-                        None => self.song.instruments[p.slot] = p.original.clone(),
-                    }
-                    self.audio_dirty = true;
+                    self.audition(&p);
                 }
                 self.modal = Some(Modal::Picker(p));
             }
