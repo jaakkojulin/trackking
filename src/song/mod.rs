@@ -14,6 +14,8 @@ pub mod magneticshore;
 #[cfg(test)]
 pub mod neonrain;
 #[cfg(test)]
+pub mod polarorbit;
+#[cfg(test)]
 pub mod warehouse303;
 
 use serde::{Deserialize, Serialize};

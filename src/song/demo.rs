@@ -115,6 +115,7 @@ pub fn examples() -> Vec<(&'static str, super::Song)> {
         ("neonrain", super::neonrain::demo_song()),
         ("magneticshore", super::magneticshore::demo_song()),
         ("gridcity", super::gridcity::demo_song()),
+        ("polarorbit", super::polarorbit::demo_song()),
     ]
 }
 

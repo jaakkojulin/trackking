@@ -4,15 +4,17 @@ A terminal music tracker in the spirit of Impulse Tracker, in a neon **Miami Nig
 (or one of five other built-in themes, or your own).
 
 - **Instruments**: samples (WAV/FLAC/OGG/MP3/AIFF, loops, AHDSR envelope), a 2-oscillator **analog** synth
-  (PolyBLEP saw/square/tri/sine/noise, up to 7-voice unison with stereo spread, hard sync, sub-osc,
-  drive, 12/24 dB state-variable LP/HP/BP filter or a vowel-morphing formant filter, with envelope, pitch envelope, LFO, built-in stereo
-  phaser), a **4-operator FM** synth (8 algorithms, feedback, per-operator ADSR), and **MIDI Out**
+  (PolyBLEP saw/square/tri/sine/noise, up to 7-voice unison with stereo spread, hard sync,
+  audio-rate cross-modulation, sub-osc, drive, 12/24 dB state-variable LP/HP/BP filter or a
+  vowel-morphing formant filter, an extra non-resonant high-pass, filter and pitch envelopes, LFO,
+  built-in stereo phaser), a **4-operator FM** synth (8 algorithms, feedback, per-operator ADSR), and **MIDI Out**
   instruments that drive external gear. Every instrument has delay and reverb sends.
   Amp envelopes have an optional hold stage (AHDSR) for self-gating sounds such as gated snares.
-- **Presets**: `Ctrl-B` opens the preset picker for the current instrument slot. It holds 120+
+- **Presets**: `Ctrl-B` opens the preset picker for the current instrument slot. It holds 135+
   factory sounds: 80s keys, basses, leads, pads and strings, brass and winds, bells, drums,
   808/909-style rhythm-composer kits, rave and techno sounds, electro and vocoder-style robot
-  voices, effects. Moving through the list
+  voices, Jupiter-style analog poly sounds (PWM strings, brass, sync and unison leads,
+  sequencer plucks, cross-mod bells), effects. Moving through the list
   auditions each preset in place: play notes to hear it, Enter keeps it, Esc puts the old one back.
   `Ctrl-W` saves the current instrument as a user preset (`.tki` files in
   `~/Library/Application Support/trackking/presets` on macOS, `~/.config/trackking/presets` on
@@ -35,6 +37,7 @@ cargo run --release -- examples/warehouse303.tkk    # acid techno: 909s, Zxx fil
 cargo run --release -- examples/neonrain.tkk        # slow polysynth brass and sweeping pads, film-score style
 cargo run --release -- examples/magneticshore.tkk   # French electronic: phased strings, rhythm box, sequencer
 cargo run --release -- examples/gridcity.tkk        # robotic electro-pop: vocoder choir, talking robot voice
+cargo run --release -- examples/polarorbit.tkk      # Berlin-school sequencers, Jupiter-style strings and leads
 cargo run --release -- mysong.tkk             # open or create a song
 cargo run --release -- song.tkk --render out.flac --rate 48000 --bits 24   # headless export
 ```

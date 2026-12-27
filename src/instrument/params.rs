@@ -261,6 +261,7 @@ fn analog_params() -> Vec<ParamDef> {
             lin(-48.0, 48.0, 1.0, "st"),
             a.osc2_env
         ),
+        pf!(Analog, a, "Cross mod", LEVEL, a.cross_mod),
         pf!(
             Analog,
             a,
@@ -303,6 +304,7 @@ fn analog_params() -> Vec<ParamDef> {
         ),
         pf!(Analog, a, "Cutoff", log(20.0, 20000.0, "Hz"), a.cutoff),
         pf!(Analog, a, "Resonance", LEVEL, a.resonance),
+        pf!(Analog, a, "High-pass", log(20.0, 2000.0, "Hz"), a.hpf),
         pf!(
             Analog,
             a,

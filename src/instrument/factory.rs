@@ -5,7 +5,7 @@
 use super::presets::*;
 use super::*;
 
-pub const CATEGORIES: [&str; 13] = [
+pub const CATEGORIES: [&str; 14] = [
     "Keys",
     "Bass",
     "Leads",
@@ -17,6 +17,7 @@ pub const CATEGORIES: [&str; 13] = [
     "Rhythm Composer",
     "Techno & Rave",
     "Electro",
+    "Jupiter Style",
     "Hits & FX",
     "Init",
 ];
@@ -1956,6 +1957,261 @@ pub fn init_sample() -> Instrument {
     )
 }
 
+// ---------------------------------------------------------------------------- jupiter style
+// Big 80s analog poly sounds: two VCOs with PWM, sync and cross-mod, a 24 dB low-pass with a
+// separate high-pass, and lush unison.
+
+/// Big two-saw poly brass: the filter swells open on every chord.
+pub fn jp_brass() -> Instrument {
+    ana(
+        "JP Brass",
+        0.42,
+        Analog {
+            osc_mix: 0.5,
+            osc2_detune: 9.0,
+            filter: FilterType::LowPass24,
+            cutoff: 700.0,
+            resonance: 0.15,
+            filter_env_amount: 2.6,
+            filter_env: Adsr::new(0.08, 0.6, 0.45, 0.4),
+            amp_env: Adsr::new(0.03, 0.4, 0.85, 0.45),
+            key_track: 0.6,
+            unison: 2,
+            unison_detune: 10.0,
+            stereo_spread: 0.5,
+            lfo_rate: 5.5,
+            lfo_pitch: 0.03,
+            ..base(Wave::Saw, Wave::Saw)
+        },
+    )
+}
+
+/// Lush PWM strings, high-passed so they float above the bass.
+pub fn jp_strings() -> Instrument {
+    ana(
+        "JP Strings",
+        0.45,
+        Analog {
+            osc_mix: 0.5,
+            osc2_detune: 6.0,
+            pulse_width: 0.5,
+            lfo_rate: 0.7,
+            lfo_pw: 0.3,
+            filter: FilterType::LowPass,
+            cutoff: 3200.0,
+            resonance: 0.05,
+            key_track: 0.4,
+            hpf: 220.0,
+            amp_env: Adsr::new(0.6, 1.0, 0.9, 1.4),
+            unison: 3,
+            unison_detune: 14.0,
+            stereo_spread: 0.85,
+            phaser: 0.25,
+            phaser_rate: 0.12,
+            ..base(Wave::Square, Wave::Saw)
+        },
+    )
+}
+
+/// Screaming sync lead: osc2 swept against osc1 by the filter envelope.
+pub fn jp_sync_lead() -> Instrument {
+    ana(
+        "JP Sync Lead",
+        0.38,
+        Analog {
+            sync: true,
+            osc_mix: 0.75,
+            osc2_semi: 7.0,
+            osc2_env: 18.0,
+            filter: FilterType::LowPass,
+            cutoff: 3500.0,
+            resonance: 0.2,
+            filter_env_amount: 1.0,
+            filter_env: Adsr::new(0.001, 0.7, 0.25, 0.5),
+            amp_env: Adsr::new(0.004, 0.5, 0.8, 0.35),
+            drive: 0.25,
+            lfo_rate: 5.2,
+            lfo_pitch: 0.06,
+            ..base(Wave::Saw, Wave::Saw)
+        },
+    )
+}
+
+/// The Berlin-school sequencer voice: a short, resonant 24 dB pluck.
+pub fn jp_sequencer() -> Instrument {
+    ana(
+        "JP Sequencer",
+        0.5,
+        Analog {
+            osc_mix: 0.35,
+            osc2_semi: 12.0,
+            pulse_width: 0.35,
+            filter: FilterType::LowPass24,
+            cutoff: 380.0,
+            resonance: 0.62,
+            filter_env_amount: 3.4,
+            filter_env: Adsr::new(0.0005, 0.14, 0.0, 0.1),
+            key_track: 0.5,
+            amp_env: Adsr::new(0.0005, 0.22, 0.15, 0.12),
+            ..base(Wave::Square, Wave::Saw)
+        },
+    )
+}
+
+/// Round sequencer bass: saw plus sub through the 24 dB filter.
+pub fn jp_seq_bass() -> Instrument {
+    ana(
+        "JP Seq Bass",
+        0.55,
+        Analog {
+            osc_mix: 0.3,
+            osc2_detune: 5.0,
+            sub_level: 0.35,
+            filter: FilterType::LowPass24,
+            cutoff: 260.0,
+            resonance: 0.35,
+            filter_env_amount: 2.8,
+            filter_env: Adsr::new(0.0005, 0.18, 0.1, 0.1),
+            key_track: 0.3,
+            amp_env: Adsr::new(0.0005, 0.3, 0.55, 0.08),
+            ..base(Wave::Saw, Wave::Square)
+        },
+    )
+}
+
+/// Cross-modulated bell: a sine rung by a second sine an octave and a fifth up.
+pub fn jp_cross_bell() -> Instrument {
+    ana(
+        "JP Cross Bell",
+        0.5,
+        Analog {
+            osc_mix: 0.0,
+            osc2_semi: 19.0,
+            cross_mod: 0.45,
+            filter: FilterType::LowPass,
+            cutoff: 1800.0,
+            resonance: 0.0,
+            filter_env_amount: 2.0,
+            filter_env: Adsr::new(0.001, 1.2, 0.0, 1.0),
+            key_track: 0.6,
+            amp_env: Adsr::new(0.001, 2.2, 0.0, 1.6),
+            ..base(Wave::Sine, Wave::Sine)
+        },
+    )
+}
+
+/// Dark growling bass: a saw cross-modulated by a square an octave below.
+pub fn jp_growl_bass() -> Instrument {
+    ana(
+        "JP Growl Bass",
+        0.5,
+        Analog {
+            osc_mix: 0.2,
+            osc2_semi: -12.0,
+            cross_mod: 0.25,
+            filter: FilterType::LowPass24,
+            cutoff: 400.0,
+            resonance: 0.3,
+            filter_env_amount: 2.0,
+            filter_env: Adsr::new(0.001, 0.4, 0.2, 0.2),
+            amp_env: Adsr::new(0.002, 0.4, 0.7, 0.15),
+            ..base(Wave::Saw, Wave::Square)
+        },
+    )
+}
+
+/// Slow sweeping pad: the filter breathes with a slow LFO over stacked detuned saws.
+pub fn jp_sweep_pad() -> Instrument {
+    ana(
+        "JP Sweep Pad",
+        0.45,
+        Analog {
+            osc_mix: 0.5,
+            osc2_detune: 8.0,
+            filter: FilterType::LowPass24,
+            cutoff: 500.0,
+            resonance: 0.45,
+            filter_env_amount: 2.5,
+            filter_env: Adsr::new(2.5, 3.0, 0.5, 2.0),
+            lfo_rate: 0.15,
+            lfo_cutoff: 0.6,
+            amp_env: Adsr::new(1.2, 1.0, 0.9, 2.5),
+            unison: 3,
+            unison_detune: 12.0,
+            stereo_spread: 0.9,
+            hpf: 120.0,
+            ..base(Wave::Saw, Wave::Saw)
+        },
+    )
+}
+
+/// Glassy arpeggio voice: a square with a touch of cross-mod from a sine two octaves up.
+pub fn jp_glass_arp() -> Instrument {
+    ana(
+        "JP Glass Arp",
+        0.45,
+        Analog {
+            osc_mix: 0.3,
+            osc2_semi: 24.0,
+            cross_mod: 0.15,
+            pulse_width: 0.4,
+            filter: FilterType::LowPass,
+            cutoff: 2500.0,
+            resonance: 0.3,
+            filter_env_amount: 1.5,
+            filter_env: Adsr::new(0.0005, 0.25, 0.1, 0.2),
+            amp_env: Adsr::new(0.0005, 0.35, 0.1, 0.3),
+            ..base(Wave::Square, Wave::Sine)
+        },
+    )
+}
+
+/// Fat solo lead: five stacked saws, made for Gxx glides.
+pub fn jp_unison_lead() -> Instrument {
+    ana(
+        "JP Unison Lead",
+        0.36,
+        Analog {
+            osc_mix: 0.5,
+            osc2_detune: 6.0,
+            unison: 5,
+            unison_detune: 18.0,
+            stereo_spread: 0.4,
+            filter: FilterType::LowPass24,
+            cutoff: 2200.0,
+            resonance: 0.25,
+            filter_env_amount: 1.2,
+            filter_env: Adsr::new(0.01, 0.8, 0.5, 0.4),
+            amp_env: Adsr::new(0.01, 0.3, 0.9, 0.4),
+            lfo_rate: 5.0,
+            lfo_pitch: 0.08,
+            ..base(Wave::Saw, Wave::Saw)
+        },
+    )
+}
+
+/// Punchy poly stab for chords on the beat.
+pub fn jp_poly_stab() -> Instrument {
+    ana(
+        "JP Poly Stab",
+        0.45,
+        Analog {
+            osc_mix: 0.5,
+            osc2_detune: 7.0,
+            filter: FilterType::LowPass24,
+            cutoff: 900.0,
+            resonance: 0.2,
+            filter_env_amount: 2.5,
+            filter_env: Adsr::new(0.001, 0.3, 0.2, 0.25),
+            amp_env: Adsr::new(0.002, 0.5, 0.3, 0.3),
+            unison: 2,
+            unison_detune: 9.0,
+            stereo_spread: 0.6,
+            ..base(Wave::Saw, Wave::Square)
+        },
+    )
+}
+
 /// The whole factory library in display order.
 pub fn factory() -> Vec<Preset> {
     let list: Vec<(&'static str, Vec<Instrument>)> = vec![
@@ -2129,6 +2385,22 @@ pub fn factory() -> Vec<Preset> {
             ],
         ),
         (
+            "Jupiter Style",
+            vec![
+                jp_brass(),
+                jp_strings(),
+                jp_sweep_pad(),
+                jp_sync_lead(),
+                jp_unison_lead(),
+                jp_sequencer(),
+                jp_glass_arp(),
+                jp_poly_stab(),
+                jp_cross_bell(),
+                jp_seq_bass(),
+                jp_growl_bass(),
+            ],
+        ),
+        (
             "Hits & FX",
             vec![
                 orchestra_hit(),
@@ -2171,6 +2443,11 @@ fn default_sends(category: &str, i: &mut Instrument) {
         (_, "Robot Choir" | "Vocoder Lead") => (0.1, 0.3),
         (_, "Pure Square" | "Calculator Blip") => (0.2, 0.15),
         (_, "Gong" | "Timpani") => (0.0, 0.4),
+        (_, "JP Sequencer" | "JP Glass Arp") => (0.3, 0.2),
+        (_, "JP Seq Bass" | "JP Growl Bass") => (0.0, 0.05),
+        (_, "JP Strings" | "JP Sweep Pad") => (0.0, 0.45),
+        (_, "JP Sync Lead" | "JP Unison Lead") => (0.25, 0.3),
+        ("Jupiter Style", _) => (0.05, 0.3),
         ("Pads & Strings", _) => (0.0, 0.4),
         ("Bells & Mallets", _) => (0.15, 0.35),
         ("Leads", _) => (0.2, 0.25),

@@ -226,6 +226,11 @@ pub struct Analog {
     pub phaser_rate: f32,
     /// Formant filter vowel: 0 = A, 1 = E, 2 = I, 3 = O, 4 = U (fractions morph).
     pub vowel: f32,
+    /// Cross-modulation: osc2 frequency-modulates osc1 at audio rate (0..1), for the
+    /// clangorous bells and growls of 80s poly synths.
+    pub cross_mod: f32,
+    /// Non-resonant high-pass after the main filter, in Hz (20 = off). Thins pads and strings.
+    pub hpf: f32,
 }
 
 pub const MAX_UNISON: usize = 7;
@@ -264,6 +269,8 @@ impl Default for Analog {
             phaser: 0.0,
             phaser_rate: 0.3,
             vowel: 0.0,
+            cross_mod: 0.0,
+            hpf: 20.0,
         }
     }
 }

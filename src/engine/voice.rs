@@ -59,6 +59,8 @@ pub struct Voice {
     phaser: [[f32; 6]; 2],
     phaser_fb: [f32; 2],
     phaser_phase: f32,
+    /// one-pole high-pass state per channel: (last input, last output)
+    hp: [(f32, f32); 2],
     // fm state
     fm_phase: [f32; 4],
     fb: [f32; 2],
@@ -392,6 +394,10 @@ impl Voice {
         }
 
         let phase_on = a.phaser > 0.0;
+        let hp_on = a.hpf > 20.5;
+        let hp_a = 1.0 / (1.0 + TAU * a.hpf.min(nyq) / sr);
+        // cross-mod index: osc2 swings osc1's frequency by up to ±4× at full depth
+        let xmod = a.cross_mod.clamp(0.0, 1.0) * 4.0;
         let mut i = 0;
         while i < n {
             let end = (i + SUB).min(n);
@@ -448,12 +454,20 @@ impl Voice {
             for j in i..end {
                 let (mut xl, mut xr) = (0.0f32, 0.0f32);
                 for k in 0..uni {
-                    let o1 = osc(a.osc1, self.phase1[k], dt1[k], pw, &mut self.noise);
                     let o2 = osc(a.osc2, self.phase2[k], dt2[k], pw, &mut self.noise);
-                    self.phase1[k] += dt1[k];
+                    // cross-mod: osc2 bends osc1's rate (through zero at high depth)
+                    let d1 = if xmod > 0.0 {
+                        (dt1[k] * (1.0 + xmod * o2)).clamp(-0.49, 0.49)
+                    } else {
+                        dt1[k]
+                    };
+                    let o1 = osc(a.osc1, self.phase1[k], d1.abs(), pw, &mut self.noise);
+                    self.phase1[k] += d1;
                     let wrapped = self.phase1[k] >= 1.0;
                     if wrapped {
                         self.phase1[k] -= 1.0;
+                    } else if self.phase1[k] < 0.0 {
+                        self.phase1[k] += 1.0;
                     }
                     if a.sync && wrapped {
                         // hard sync: restart osc2 in step with osc1's cycle
@@ -484,6 +498,14 @@ impl Voice {
                 } else {
                     yl
                 };
+                if hp_on {
+                    for (c, y) in [&mut yl, &mut yr].into_iter().enumerate() {
+                        let (px, py) = self.hp[c];
+                        let o = hp_a * (py + *y - px);
+                        self.hp[c] = (*y, o);
+                        *y = o;
+                    }
+                }
                 if phase_on {
                     let d = a.phaser.min(1.0);
                     for (c, y) in [&mut yl, &mut yr].into_iter().enumerate() {
@@ -510,6 +532,13 @@ impl Voice {
             self.filt = Default::default();
             self.phaser = Default::default();
             self.phaser_fb = [0.0; 2];
+        }
+        if self
+            .hp
+            .iter()
+            .any(|(x, y)| !x.is_finite() || !y.is_finite())
+        {
+            self.hp = [(0.0, 0.0); 2];
         }
         alive
     }
@@ -689,5 +718,52 @@ mod tests {
         let (i, o) = (brightness_at(2.0), brightness_at(3.0));
         println!("brightness I {i:.4} O {o:.4}");
         assert!(i > o * 2.0, "I {i} should be much brighter than O {o}");
+    }
+
+    /// Renders ~0.5 s of a low sine patch (65 Hz) with the given tweak; returns
+    /// (brightness = mean squared slope / energy, total energy).
+    fn analog_probe(tweak: impl Fn(&mut Analog)) -> (f32, f32) {
+        let mut a = Analog {
+            osc1: crate::instrument::Wave::Sine,
+            osc2: crate::instrument::Wave::Sine,
+            osc_mix: 0.0,
+            osc2_semi: 7.0,
+            filter: crate::instrument::FilterType::Off,
+            amp_env: crate::instrument::Adsr::new(0.001, 0.1, 1.0, 0.1),
+            ..Default::default()
+        };
+        tweak(&mut a);
+        let inst = Instrument {
+            kind: InstrumentKind::Analog(a),
+            ..Default::default()
+        };
+        let mut v = Voice::default();
+        v.start(1, &inst, 0, 36.0, 1.0, 1);
+        let (mut l, mut r) = ([0.0; BLOCK], [0.0; BLOCK]);
+        let (mut diff, mut energy, mut prev) = (0.0f32, 0.0f32, 0.0);
+        for _ in 0..200 {
+            v.render(&inst, 48000.0, &mut l, &mut r);
+            for &x in &l {
+                assert!(x.is_finite() && x.abs() < 4.0);
+                diff += (x - prev) * (x - prev);
+                energy += x * x;
+                prev = x;
+            }
+        }
+        assert!(energy > 0.1, "silent");
+        (diff / energy, energy)
+    }
+
+    #[test]
+    fn cross_mod_adds_partials_and_high_pass_removes_lows() {
+        let (plain, plain_e) = analog_probe(|_| {});
+        let (xmod, _) = analog_probe(|a| a.cross_mod = 0.6);
+        let (_, hp_e) = analog_probe(|a| a.hpf = 400.0);
+        println!("brightness plain {plain:.5} xmod {xmod:.5}; energy {plain_e:.1} hp {hp_e:.1}");
+        assert!(xmod > plain * 2.5, "cross-mod should add bright sidebands");
+        assert!(
+            hp_e < plain_e * 0.1,
+            "a 400 Hz high-pass should cut a 65 Hz sine"
+        );
     }
 }
