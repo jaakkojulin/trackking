@@ -13,6 +13,7 @@ from the factory presets, so it doubles as a tour of the sounds.
 | `gridcity.tkk` | Robotic electro-pop: vocoder-style choir, a robot voice "spoken" with Zxx |
 | `harbourlights.tkk` | Late-80s synth-pop: DX7 tine piano, Juno arpeggio and strings, Alpha Juno bass, CS-80 lead and brass |
 | `launchwindow.tkk` | Stadium-rock anthem: JX-8P fanfare brass, Solina strings, Odyssey solo, a key change |
+| `lucent.tkk` | Late-90s uplifting trance at 138 BPM on the Trance presets and JP-8000 Style supersaws: rolling offbeat bass and trance gate under a kick-driven pump, an anthem melody heard first at half speed on piano in the breakdown, a snare-roll build with a riser, and a final drop a whole tone up |
 | `magneticshore.tkk` | Late-70s French electronic: phased strings, rhythm box, filtered sequence |
 | `neonrain.tkk` | Slow early-80s film score: polysynth brass, sweeping pads, timpani and gong |
 | `nightcarriage.tkk` | Hypnotic film-score sequencer piece on PPG Wave style wavetables |

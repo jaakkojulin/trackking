@@ -41,6 +41,7 @@ pub const GROUPS: [(&str, &[&str]); 5] = [
             "Italo Dance",
             "Rave",
             "Techno",
+            "Trance",
         ],
     ),
     (
@@ -2564,7 +2565,23 @@ pub fn factory() -> Vec<Preset> {
                 sine_sub(),
                 detroit_strings(),
                 minimal_click(),
+            ],
+        ),
+        (
+            "Trance",
+            vec![
+                super::trance::kick(),
+                super::trance::clap(),
+                super::trance::snare(),
+                super::trance::hat(),
+                super::trance::open_hat(),
+                super::trance::crash(),
+                super::trance::bass(),
+                super::trance::gate_pad(),
+                super::trance::strings(),
                 trance_pluck(),
+                super::trance::riser(),
+                super::trance::downlifter(),
             ],
         ),
         (
@@ -2977,6 +2994,10 @@ fn default_sends(category: &str, i: &mut Instrument) {
         ("House", "Deep Pad") => (0.0, 0.45),
         ("House", "House Clap" | "House Rim" | "House Conga") => (0.05, 0.2),
         ("House", _) => (0.0, 0.05),
+        ("Trance", "Trance Pluck" | "Trance Gate") => (0.3, 0.25),
+        ("Trance", "Trance Strings" | "Trance Riser" | "Trance Downlifter") => (0.0, 0.45),
+        ("Trance", "Trance Clap" | "Trance Snare" | "Trance Crash") => (0.05, 0.2),
+        ("Trance", _) => (0.0, 0.05),
         ("Happy Hardcore", "HC Hook Saw" | "Helium Vox") => (0.2, 0.25),
         ("Happy Hardcore", "Rave Piano" | "HC Clap" | "HC Roll Snare") => (0.1, 0.25),
         ("Happy Hardcore", "Euphoria Pad" | "Rave Riser") => (0.0, 0.45),
@@ -3079,9 +3100,15 @@ mod tests {
             v.start(1, inst, 0, 60.0, 0.8, 1);
             let (mut l, mut r) = ([0.0; BLOCK], [0.0; BLOCK]);
             let (mut peak, mut sum, mut count, mut best) = (0.0f32, 0.0f32, 0usize, 0.0f32);
-            // 1.5 s held, then released
-            for b in 0..(2.0 * sr / BLOCK as f32) as usize {
-                if b == (1.5 * sr / BLOCK as f32) as usize {
+            // held 1.5 s, or until a slow fade-in is complete, then released
+            let attack = match &inst.kind {
+                InstrumentKind::Analog(a) => a.amp_env.attack,
+                InstrumentKind::Fm(f) => f.ops.iter().map(|o| o.env.attack).fold(0.0, f32::max),
+                _ => 0.0,
+            };
+            let hold = 1.5f32.max(attack + 0.5);
+            for b in 0..((hold + 0.5) * sr / BLOCK as f32) as usize {
+                if b == (hold * sr / BLOCK as f32) as usize {
                     v.release();
                 }
                 v.render(inst, sr, &mut l, &mut r);

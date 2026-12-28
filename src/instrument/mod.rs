@@ -14,6 +14,7 @@ pub mod orchestral;
 pub mod params;
 pub mod presets;
 pub mod sample;
+pub mod trance;
 pub mod wavetable;
 
 use serde::{Deserialize, Serialize};

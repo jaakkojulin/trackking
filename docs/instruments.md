@@ -133,8 +133,10 @@ The 300 or so factory presets are in these groups:
     a hollow chorused lead made for long echoes, a pluck for arpeggios, a soft pad, the
     "Italo Vox" formant voice, and a falling noise sweep.
   - **Rave**: hoover, rave stab, reese bass, Eurodance lead, gabber kick.
-  - **Techno**: acid lines, dub chord, bleep, sine sub, Detroit strings, minimal click, trance
-    pluck.
+  - **Techno**: acid lines, dub chord, bleep, sine sub, Detroit strings, minimal click.
+  - **Trance**: late-90s uplifting trance: punchy kick, clap, a snare for Qxx rolls, hats,
+    offbeat open hat, crash, a rolling offbeat bass, a Trance Gate pad chopped on the beat
+    grid, breakdown strings, the Trance Pluck, and a riser and downlifter.
 - **Classic Synths**: Alpha Juno, ARP 2600 (sample & hold chatter, ring-mod bell, laser
   sweeps), CS-80, D-50 (bell-over-pad "Fantasia", digital stabs), DX7 (six-operator FM),
   JP-8000 (supersaw lead, pad, pluck and a trance-gated pad), Juno-6, Jupiter, JX-8P, M1 (house

@@ -28,6 +28,12 @@ the new version's, and the GitHub release takes its notes from it.
   swing") and can sit behind the beat ("Channel lag", up to 30 ms). Exports to Csound.
 - Ctrl-→ and Ctrl-← (or } and {) skip to the next or previous order while the song plays, without
   stopping: tempo and sounding notes carry on.
+- Trance presets after late-90s uplifting trance (kick, clap, roll snare, hats, crash, rolling
+  bass, Trance Gate pad, strings, riser, downlifter; Trance Pluck moves here from Techno), and a
+  new example song, "Lucent": trance at 138 BPM with JP-8000 Style supersaws, an anthem melody,
+  a snare-roll build and a key-change drop.
+- The preset sanity check holds each preset until its fade-in is complete, so slow risers and
+  pads are measured at full level.
 - House presets after late-80s deep house (kick, clap, rimshot, hats, shaker, tuned congas,
   Deep Bass, Deep E.Piano, Deep Pad, Vocal Chop; House Organ moves here from Techno), and a new
   example song, "Basement Hours": deep house at 124 BPM with swung percussion, piano stabs

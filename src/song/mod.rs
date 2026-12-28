@@ -20,6 +20,8 @@ pub mod io;
 #[cfg(test)]
 pub mod launchwindow;
 #[cfg(test)]
+pub mod lucent;
+#[cfg(test)]
 pub mod magneticshore;
 #[cfg(test)]
 pub mod neonrain;

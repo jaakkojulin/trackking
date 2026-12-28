@@ -131,6 +131,7 @@ pub fn examples() -> Vec<(&'static str, super::Song)> {
         ("zuckerwatte", super::zuckerwatte::demo_song()),
         ("notteinfinita", super::notteinfinita::demo_song()),
         ("basementhours", super::basementhours::demo_song()),
+        ("lucent", super::lucent::demo_song()),
     ]
 }
 

@@ -368,13 +368,13 @@ fn supersaw(cutoff: f32, amp_env: Adsr) -> Analog {
     }
 }
 
-/// Seven detuned saws: the trance anthem lead.
+/// Seven detuned saws: the trance anthem lead, with a quick filter snap on each note.
 pub fn jp8_supersaw_lead() -> Instrument {
-    ana(
-        "JP8 Supersaw Lead",
-        0.55,
-        supersaw(5500.0, Adsr::new(0.004, 0.4, 0.85, 0.3)),
-    )
+    let mut a = supersaw(4200.0, Adsr::new(0.002, 0.3, 0.75, 0.3));
+    a.filter_env_amount = 1.2;
+    a.filter_env = Adsr::new(0.002, 0.22, 0.35, 0.3);
+    a.vel_sens = 0.4;
+    ana("JP8 Supersaw Lead", 0.55, a)
 }
 
 pub fn jp8_supersaw_pad() -> Instrument {
