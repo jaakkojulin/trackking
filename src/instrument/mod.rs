@@ -5,6 +5,7 @@ pub mod drum;
 pub mod envelope;
 pub mod factory;
 pub mod library;
+pub mod orchestral;
 pub mod params;
 pub mod presets;
 pub mod sample;

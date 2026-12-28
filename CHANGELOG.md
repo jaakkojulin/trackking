@@ -27,6 +27,10 @@ the new version's, and the GitHub release takes its notes from it.
 - Example song Funkstille: a slow 60s radio-play piece on the Subharchord presets.
 - Example song Sarabande: Handel's Sarabande from the Suite in D minor (HWV 437), theme and
   both variations from the 1733 first edition, as a tour of synthesizer styles.
+- Orchestral presets: violins, cellos, contrabasses, pizzicato strings, harpsichord, French
+  horns, trumpets, and concert timpani tuned to the note played.
+- Example song Sarabande (Grave): the same Sarabande again, slow and grand in the manner of
+  1970s period-film scores, over a timpani pulse on every beat.
 
 Songs that use the new ring mod, noise decay or subharmonics open in 0.2.2, which plays them
 without those settings.

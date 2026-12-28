@@ -11,7 +11,8 @@
 //! - Theme again, everything at once, slowing to a long final chord.
 //!
 //! The parts are written below as in the score: one string per voice, `note:length` with the
-//! length in quarter notes of the 3/2 bar, `r` for a rest, `|` between bars.
+//! length in quarter notes of the 3/2 bar, `r` for a rest, `|` between bars. Note names are in
+//! scientific pitch: C4 is middle C.
 
 use super::demo::{n, release_idle_channels};
 use super::*;
@@ -20,59 +21,63 @@ use crate::instrument::{InstrumentKind, classic, drum, factory as fac};
 // ------------------------------------------------------------------------------- the score
 
 /// The theme's first four bars, which also open its second half.
-const THEME_MEL_1: &str =
+pub(super) const THEME_MEL_1: &str =
     "F5:2 F5:2 r:1 G5:1 | E5:2 E5:2 r:2 | A5:2 A5:2 r:1 Bb5:1 | G5:2 G5:2 r:1 A5:1 |";
-const THEME_MEL_2: &str =
+pub(super) const THEME_MEL_2: &str =
     "Bb5:2 Bb5:2 r:1 C6:1 | A5:2 A5:2 r:1 A5:1 | D6:2 D6:2 r:1 E6:1 | C#6:2 C#6:2 r:2 |";
-const THEME_MEL_4: &str =
+pub(super) const THEME_MEL_4: &str =
     "Bb5:2 Bb5:2 r:1 C6:1 | A5:3 A5:1 D6:1 C#6:1 | D6:1 E6:1 F6:2 E6:1.5 D6:0.5 | D6:2 D6:2 r:2";
 
-const THEME_IN1_1: &str =
+pub(super) const THEME_IN1_1: &str =
     "D5:2 D5:2 r:1 E5:1 | C#5:2 C#5:2 r:2 | F5:2 F5:2 r:1 G5:1 | E5:2 E5:2 r:1 F#5:1 |";
-const THEME_IN1_2: &str =
+pub(super) const THEME_IN1_2: &str =
     "G5:2 G5:2 r:1 A5:1 | F5:2 F5:2 r:1 E5:1 | A5:2 G5:2 r:1 Bb5:1 | A5:2 A5:2 r:2 |";
-const THEME_IN1_4: &str = "G5:2 G5:2 r:2 | F5:4 F5:2 | Bb5:2 D6:2 C#6:2 | A5:2 A5:2 r:2";
+pub(super) const THEME_IN1_4: &str = "G5:2 G5:2 r:2 | F5:4 F5:2 | Bb5:2 D6:2 C#6:2 | A5:2 A5:2 r:2";
 
-const THEME_IN2_1: &str = "A4:2 A4:2 r:2 | A4:2 A4:2 r:2 | C5:2 C5:2 r:2 | C5:2 C5:2 r:2 |";
-const THEME_IN2_2: &str = "D5:2 D5:2 r:2 | D5:2 D5:2 r:1 C5:1 | Bb4:2 Bb4:2 r:2 | E5:2 E5:2 r:2 |";
-const THEME_IN2_4: &str = "D5:2 C5:2 r:2 | C5:4 F5:2 | Bb5:2 A5:2 G5:2 | F5:2 F5:2 r:2";
+pub(super) const THEME_IN2_1: &str =
+    "A4:2 A4:2 r:2 | A4:2 A4:2 r:2 | C5:2 C5:2 r:2 | C5:2 C5:2 r:2 |";
+pub(super) const THEME_IN2_2: &str =
+    "D5:2 D5:2 r:2 | D5:2 D5:2 r:1 C5:1 | Bb4:2 Bb4:2 r:2 | E5:2 E5:2 r:2 |";
+pub(super) const THEME_IN2_4: &str = "D5:2 C5:2 r:2 | C5:4 F5:2 | Bb5:2 A5:2 G5:2 | F5:2 F5:2 r:2";
 
-const THEME_BASS_1: &str =
+pub(super) const THEME_BASS_1: &str =
     "D3:2 D2:2 r:2 | A2:3 Bb2:1 A2:1 G2:1 | F2:2 F2:2 r:2 | C3:3 C3:1 Bb2:1 A2:1 |";
-const THEME_BASS_2: &str =
+pub(super) const THEME_BASS_2: &str =
     "G2:2 G3:2 G2:2 | D3:2 D3:2 r:1 C3:1 | Bb2:2 Bb3:2 r:2 | A3:2 A2:1 G3:1 F3:1 E3:1 |";
-const THEME_BASS_4: &str =
+pub(super) const THEME_BASS_4: &str =
     "G2:1 G3:1 E3:1 G3:1 C3:1 E3:1 | F3:3 D3:1 Bb3:2 | G3:2 A3:2 A2:2 | D3:2 D2:2 r:2";
 
 /// Variation 1: the melody broken into running figures.
-const VAR1_MEL_1: &str = "F5:3 A5:1 G5:1 F5:1 | E5:2 r:4 | A5:3 C6:1 Bb5:1 A5:1 | G5:2 r:3 A5:1 |";
-const VAR1_MEL_2: &str = "Bb5:3 D6:1 C6:1 Bb5:1 | A5:2 r:3 A5:1 | D6:3 F6:1 E6:1 D6:1 | C#6:1 E6:1 A5:1 C#6:1 E5:1 G5:1 |";
-const VAR1_MEL_4: &str = "Bb5:3 D6:1 C6:1 Bb5:1 | A5:3 A5:1 D6:3 | E6:1 F6:2 E6:2 | D6:4 r:2";
+pub(super) const VAR1_MEL_1: &str =
+    "F5:3 A5:1 G5:1 F5:1 | E5:2 r:4 | A5:3 C6:1 Bb5:1 A5:1 | G5:2 r:3 A5:1 |";
+pub(super) const VAR1_MEL_2: &str = "Bb5:3 D6:1 C6:1 Bb5:1 | A5:2 r:3 A5:1 | D6:3 F6:1 E6:1 D6:1 | C#6:1 E6:1 A5:1 C#6:1 E5:1 G5:1 |";
+pub(super) const VAR1_MEL_4: &str =
+    "Bb5:3 D6:1 C6:1 Bb5:1 | A5:3 A5:1 D6:3 | E6:1 F6:2 E6:2 | D6:4 r:2";
 
-const VAR1_IN_1: &str =
+pub(super) const VAR1_IN_1: &str =
     "r:1 A4:1 D5:2 r:2 | r:1 B4:1 C#5:2 r:2 | r:1 C5:1 F5:2 r:2 | r:1 D5:1 E5:1 B4:1 C5:2 |";
-const VAR1_IN_2: &str =
+pub(super) const VAR1_IN_2: &str =
     "r:1 D5:1 G5:2 r:2 | r:1 G5:1 F5:1 E5:1 D5:1 A5:1 | r:1 A5:1 G5:2 r:2 | r:6 |";
-const VAR1_IN_4: &str = "r:1 D5:1 G5:2 r:2 | r:1 G5:1 F5:1 E5:1 r:1 F5:1 | Bb5:2 A5:1 D6:1 C#6:1 G5:1 | r:1 Bb4:1 A4:1 G4:1 F4:1 E4:1";
+pub(super) const VAR1_IN_4: &str = "r:1 D5:1 G5:2 r:2 | r:1 G5:1 F5:1 E5:1 r:1 F5:1 | Bb5:2 A5:1 D6:1 C#6:1 G5:1 | r:1 Bb4:1 A4:1 G4:1 F4:1 E4:1";
 
-const VAR1_BASS_1: &str =
+pub(super) const VAR1_BASS_1: &str =
     "D3:2 F3:2 D3:2 | A3:2 A2:1 G3:1 F3:1 E3:1 | F3:2 A3:2 F3:2 | C4:2 C3:2 r:1 F#3:1 |";
-const VAR1_BASS_2: &str =
+pub(super) const VAR1_BASS_2: &str =
     "G3:2 Bb3:2 G3:2 | D4:2 D3:2 r:1 C4:1 | Bb3:2 Bb2:2 Bb3:2 | A3:3 G3:1 F3:1 E3:1 |";
-const VAR1_BASS_4: &str =
+pub(super) const VAR1_BASS_4: &str =
     "G3:2 Bb3:2 G3:2 | D4:2 r:1 C4:1 Bb3:1 A3:1 | Bb3:1 G3:1 A3:2 A2:2 | D3:4 D2:2";
 
 /// Variation 2: the harmony held in the right hand over a running bass.
-const VAR2_MEL: &str = "F5:2 F5:4 | E5:2 E5:4 | A5:2 A5:4 | G5:2 G5:4 | Bb5:2 Bb5:4 | A5:2 A5:4 | \
+pub(super) const VAR2_MEL: &str = "F5:2 F5:4 | E5:2 E5:4 | A5:2 A5:4 | G5:2 G5:4 | Bb5:2 Bb5:4 | A5:2 A5:4 | \
     D6:2 E6:3 D6:1 | C#6:6 | F5:2 F5:4 | E5:2 E5:4 | A5:2 A5:4 | G5:2 G5:4 | Bb5:2 Bb5:4 | \
     A5:3 A5:1 D6:1 C#6:1 | D6:1 E6:1 F6:2 E6:2 | D6:6";
-const VAR2_IN1: &str = "D5:2 D5:4 | C#5:2 C#5:4 | F5:2 F5:4 | E5:2 E5:4 | G5:2 G5:4 | F5:2 F5:4 | \
+pub(super) const VAR2_IN1: &str = "D5:2 D5:4 | C#5:2 C#5:4 | F5:2 F5:4 | E5:2 E5:4 | G5:2 G5:4 | F5:2 F5:4 | \
     A5:2 G5:4 | A5:6 | D5:2 D5:4 | C#5:2 C#5:4 | F5:2 F5:4 | E5:2 E5:4 | G5:2 G5:4 | \
     F5:3 F5:1 G5:2 | r:1 Bb5:1 A5:1 D6:1 C#6:1 A5:1 | A5:6";
-const VAR2_IN2: &str = "A4:2 A4:4 | A4:2 A4:4 | C5:2 C5:4 | C5:2 C5:4 | D5:2 D5:4 | D5:2 D5:4 | \
+pub(super) const VAR2_IN2: &str = "A4:2 A4:4 | A4:2 A4:4 | C5:2 C5:4 | C5:2 C5:4 | D5:2 D5:4 | D5:2 D5:4 | \
     F5:2 r:4 | E5:6 | A4:2 A4:4 | A4:2 A4:4 | C5:2 C5:4 | C5:2 C5:4 | D5:2 D5:4 | \
     D5:3 r:3 | r:6 | F5:6";
-const VAR2_BASS: &str = "D3:1 C#3:1 D3:1 E3:1 F3:1 G3:1 | A3:1 G3:1 A3:1 E3:1 C#3:1 A2:1 | \
+pub(super) const VAR2_BASS: &str = "D3:1 C#3:1 D3:1 E3:1 F3:1 G3:1 | A3:1 G3:1 A3:1 E3:1 C#3:1 A2:1 | \
     F3:1 E3:1 F3:1 G3:1 A3:1 Bb3:1 | C4:1 G3:1 E3:1 G3:1 C3:1 E3:1 | \
     G3:1 F#3:1 G3:1 A3:1 Bb3:1 C4:1 | D4:1 A3:1 F3:1 A3:1 D3:1 F3:1 | \
     Bb2:1 F3:1 Bb3:1 A3:1 G3:1 Bb3:1 | A3:1 Bb3:1 A3:1 G3:1 F3:1 E3:1 | \
@@ -83,7 +88,7 @@ const VAR2_BASS: &str = "D3:1 C#3:1 D3:1 E3:1 F3:1 G3:1 | A3:1 G3:1 A3:1 E3:1 C#
 
 /// A 16-bar section from its quarters: bars 9–12 repeat bars 1–4, as in the theme and the
 /// first variation.
-fn theme(b1: &str, b2: &str, b4: &str) -> String {
+pub(super) fn theme(b1: &str, b2: &str, b4: &str) -> String {
     format!("{b1} {b2} {b1} {b4}")
 }
 
@@ -92,8 +97,8 @@ type Event = (usize, Option<u8>, usize);
 
 /// Rows per quarter note (a row is an eighth of the 3/2 bar).
 const ROWS_PER_QUARTER: f32 = 2.0;
-const BAR: usize = 12;
-const SECTION: usize = 16 * BAR;
+pub(super) const BAR: usize = 12;
+pub(super) const SECTION: usize = 16 * BAR;
 
 fn parse(voice: &str) -> Vec<Event> {
     let mut row = 0;
@@ -128,8 +133,10 @@ fn pitch(name: &str) -> u8 {
         b'b' => (-1, &name[2..]),
         _ => (0, &name[1..]),
     };
+    // the score's names are in scientific pitch (middle C = C4); Trackking's note numbers
+    // put middle C at C-5
     let oct: u8 = rest.parse().expect("octave");
-    (n(0, oct) as i8 + pc + shift) as u8
+    (n(0, oct + 1) as i8 + pc + shift) as u8
 }
 
 // ---------------------------------------------------------------------------- the arrangement
@@ -162,32 +169,34 @@ const CH_IN2B: usize = 9;
 const CH_CTRL: usize = 10;
 const CHANNELS: usize = 11;
 
-const PAT: usize = 4 * BAR;
+pub(super) const PAT: usize = 4 * BAR;
 
 /// The whole song as one long run of rows, cut into patterns at the end.
-struct Score {
+pub(super) struct Score {
     rows: Vec<Vec<Cell>>,
+    channels: usize,
 }
 
 impl Score {
-    fn new(len: usize) -> Self {
+    pub(super) fn new(len: usize, channels: usize) -> Self {
         Score {
-            rows: vec![vec![Cell::default(); CHANNELS]; len],
+            rows: vec![vec![Cell::default(); channels]; len],
+            channels,
         }
     }
 
-    fn cell(&mut self, row: usize, ch: usize) -> &mut Cell {
+    pub(super) fn cell(&mut self, row: usize, ch: usize) -> &mut Cell {
         &mut self.rows[row][ch]
     }
 
-    fn note(&mut self, row: usize, ch: usize, note: u8, inst: u8, vol: u8) {
+    pub(super) fn note(&mut self, row: usize, ch: usize, note: u8, inst: u8, vol: u8) {
         let c = self.cell(row, ch);
         c.note = note;
         c.instrument = inst;
         c.volume = vol;
     }
 
-    fn fx(&mut self, row: usize, ch: usize, effect: u8, param: u8) {
+    pub(super) fn fx(&mut self, row: usize, ch: usize, effect: u8, param: u8) {
         let c = self.cell(row, ch);
         c.effect = effect - b'A' + 1;
         c.param = param;
@@ -195,7 +204,7 @@ impl Score {
 
     /// A voice placed at row `at`, from the section's row `from` on, with a note-off where a
     /// rest follows a note.
-    fn voice(&mut self, at: usize, text: &str, part: Part) {
+    pub(super) fn voice(&mut self, at: usize, text: &str, part: Part) {
         let events = parse(text);
         let Part {
             ch,
@@ -229,11 +238,12 @@ impl Score {
         }
     }
 
-    fn into_patterns(self) -> Vec<Pattern> {
+    pub(super) fn into_patterns(self) -> Vec<Pattern> {
+        let channels = self.channels;
         self.rows
             .chunks(PAT)
             .map(|rows| {
-                let mut p = Pattern::new(rows.len(), CHANNELS);
+                let mut p = Pattern::new(rows.len(), channels);
                 for (r, row) in rows.iter().enumerate() {
                     for (ch, c) in row.iter().enumerate() {
                         if let Some(dst) = p.cell_mut(r, ch) {
@@ -249,19 +259,19 @@ impl Score {
 
 /// Where and how a voice plays.
 #[derive(Clone, Copy)]
-struct Part {
-    ch: usize,
-    inst: u8,
-    vol: u8,
+pub(super) struct Part {
+    pub(super) ch: usize,
+    pub(super) inst: u8,
+    pub(super) vol: u8,
     /// semitones
-    transpose: i8,
+    pub(super) transpose: i8,
     /// Hxy on notes of four rows or more, from their third row
-    vibrato: Option<u8>,
+    pub(super) vibrato: Option<u8>,
     /// the section's first row to play (earlier notes are left out)
-    from: usize,
+    pub(super) from: usize,
 }
 
-const fn part(ch: usize, inst: u8, vol: u8) -> Part {
+pub(super) const fn part(ch: usize, inst: u8, vol: u8) -> Part {
     Part {
         ch,
         inst,
@@ -369,10 +379,11 @@ pub fn demo_song() -> Song {
     let v1_in = theme(VAR1_IN_1, VAR1_IN_2, VAR1_IN_4);
     let v1_bass = theme(VAR1_BASS_1, VAR1_BASS_2, VAR1_BASS_4);
 
-    const D2: u8 = 27;
-    const A1: u8 = 22;
+    // timpani on D2 and A1 (scientific pitch)
+    const D2: u8 = 39;
+    const A1: u8 = 34;
     let coda = 2 * BAR;
-    let mut s = Score::new(4 * SECTION + coda);
+    let mut s = Score::new(4 * SECTION + coda, CHANNELS);
 
     // --- theme: strings and solemn timpani; brass joins the melody for the second half
     let t0 = 0;
@@ -416,28 +427,20 @@ pub fn demo_song() -> Song {
         t2,
         VAR2_MEL,
         Part {
-            transpose: 12,
             vibrato: Some(0x52),
             ..part(CH_MEL, WHISTLE, 44)
         },
     );
     s.voice(t2, VAR2_IN1, part(CH_IN1, SOLINA, 28));
     s.voice(t2, VAR2_IN2, part(CH_IN2, SOLINA, 26));
-    s.voice(
-        t2,
-        VAR2_BASS,
-        Part {
-            transpose: 12,
-            ..part(CH_BASS, PLUCK, 58)
-        },
-    );
+    s.voice(t2, VAR2_BASS, part(CH_BASS, PLUCK, 58));
     // bells on the downbeats of each four-bar phrase: F, B flat, F, B flat, and the last D
     for (bar, (pc, oct)) in [
-        (0, (5, 5)),
-        (4, (10, 5)),
-        (8, (5, 5)),
-        (12, (10, 5)),
-        (15, (2, 6)),
+        (0, (5, 6)),
+        (4, (10, 6)),
+        (8, (5, 6)),
+        (12, (10, 6)),
+        (15, (2, 7)),
     ] {
         s.note(t2 + bar * BAR, CH_BELL, n(pc, oct), BELL, 40);
     }
@@ -508,7 +511,7 @@ pub fn demo_song() -> Song {
         s.note(r, CH_TIMP, D2, TIMPANI, vol.max(8));
         s.fx(r, CH_TIMP, b'Q', 0x02);
     }
-    s.note(end, CH_BELL, n(2, 6), BELL, 44);
+    s.note(end, CH_BELL, n(2, 7), BELL, 44);
     for ch in [
         CH_MEL, CH_MEL2, CH_IN1, CH_IN2, CH_IN1B, CH_IN2B, CH_BASS, CH_BASS2, CH_TIMP,
     ] {
@@ -547,8 +550,10 @@ mod tests {
             // and every bar is 12 rows: no note may straddle a bar line by accident
             // (the tie in variation 1, bar 14, is the one that does)
         }
-        assert_eq!(pitch("C#6"), n(1, 6));
-        assert_eq!(pitch("Bb2"), n(10, 2));
+        // scientific pitch: C4 is middle C, Trackking's C-5 (note value 61)
+        assert_eq!(pitch("C4"), 61);
+        assert_eq!(pitch("C#6"), n(1, 7));
+        assert_eq!(pitch("Bb2"), n(10, 3));
     }
 
     #[test]

@@ -90,6 +90,8 @@ The 200+ factory presets are in these categories:
 - **Drums**: Drums, Rock Kit (acoustic-style, made with the Drum type), Percussion, and Rhythm
   Composer (808/909-style kits).
 - **Styles**: Techno & Rave, Electro (robot voices, vocoder-style choir), and Hits & FX.
+- **Orchestral**: violins, cellos, contrabasses, pizzicato, harpsichord, French horns,
+  trumpets, and concert timpani that sound at the pitch of the note played.
 - **Classic synths**: Jupiter, Juno-6, Alpha Juno, CS-80, Mono/Poly, OB-X, Prophet-5, Minimoog,
   Polysix, JX-8P, Odyssey, Solina, PPG Wave (wavetables), DX7 (six-operator FM) and SID (the
   Commodore 64: pulse leads, filter basses, a chord voice for Jxy arpeggios, ring-mod bells and
