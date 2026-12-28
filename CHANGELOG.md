@@ -9,6 +9,16 @@ the new version's, and the GitHub release takes its notes from it.
 
 ## [Unreleased]
 
+### Changed
+
+- The preset picker groups its categories: Sounds, Drum Machines, Genres, Classic Synths, and
+  Init & User. ◂ ▸ step through categories, PgUp/PgDn jump between groups, and clicking a
+  group opens it.
+- A preset can be listed in more than one category: Keys, Bass, Leads, Pads & Strings,
+  Brass & Winds, Bells & Mallets and Percussion now also list the best of the synth styles and
+  genre sets (DX Grand under Keys, Moog Bass under Bass, …).
+- "Techno & Rave" is split into Techno and Rave.
+
 ## [0.2.3] - 2026-12-28
 
 ### Added

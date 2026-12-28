@@ -84,26 +84,38 @@ program change. Use it to sequence external synths.
 preset into the slot so you can hear it: play notes to audition, **Enter** keeps it, **Esc** puts
 the old instrument back.
 
-The 200+ factory presets are in these categories:
+The left column lists the preset groups, with the current group opened to show its categories.
+**◂ ▸** step through the categories (on into the next group), **PgUp**/**PgDn** jump to the
+previous or next group, and **▴ ▾** move through the presets. Clicking a group opens it.
 
-- **General**: Keys, Bass, Leads, Pads & Strings, Brass & Winds, Bells & Mallets.
-- **Drums**: Drums, Rock Kit (acoustic-style, made with the Drum type), Percussion, and Rhythm
-  Composer (808/909-style kits).
-- **Styles**: Techno & Rave, Electro (robot voices, vocoder-style choir), and Hits & FX.
-- **Happy Hardcore**: a short overdriven kick, clap, a snare that follows the note for
-  climbing rolls, offbeat hat and bass, rave piano, a supersaw hook, the "Helium Vox"
-  formant lead, a euphoric pad and a ten-second noise riser.
-- **Italo Dance**: a round kick, clap, offbeat open hat and shaker, an octave-bouncing bass,
-  a hollow chorused lead made for long echoes, a pluck for arpeggios, a soft pad, the
-  "Italo Vox" formant voice, and a falling noise sweep.
-- **Orchestral**: violins, cellos, contrabasses, pizzicato, harpsichord, French horns,
-  trumpets, and concert timpani that sound at the pitch of the note played.
-- **Classic synths**: Jupiter, Juno-6, Alpha Juno, CS-80, Mono/Poly, OB-X, Prophet-5, Minimoog,
-  Polysix, JX-8P, Odyssey, Solina, PPG Wave (wavetables), DX7 (six-operator FM) and SID (the
+Some presets appear in more than one category: the **Sounds** categories also list the best of
+the synth styles and genre sets by instrument type, so DX Grand is under Keys as well as
+DX7 Style, and Moog Bass under Bass as well as Minimoog Style.
+
+The 250+ factory presets are in these groups:
+
+- **Sounds**: Keys, Bass, Leads, Pads & Strings, Brass & Winds, Bells & Mallets, Orchestral
+  (violins, cellos, contrabasses, pizzicato, harpsichord, French horns, trumpets, and concert
+  timpani that sound at the pitch of the note played), and Hits & FX.
+- **Drum Machines**: Drums, Rock Kit (acoustic-style, made with the Drum type), Percussion, and
+  Rhythm Composer (808/909-style kits).
+- **Genres**:
+  - **Electro**: robot voices, a vocoder-style choir, electro kit and bass.
+  - **Happy Hardcore**: a short overdriven kick, clap, a snare that follows the note for
+    climbing rolls, offbeat hat and bass, rave piano, a supersaw hook, the "Helium Vox"
+    formant lead, a euphoric pad and a ten-second noise riser.
+  - **Italo Dance**: a round kick, clap, offbeat open hat and shaker, an octave-bouncing bass,
+    a hollow chorused lead made for long echoes, a pluck for arpeggios, a soft pad, the
+    "Italo Vox" formant voice, and a falling noise sweep.
+  - **Rave**: hoover, rave stab, reese bass, Eurodance lead, gabber kick.
+  - **Techno**: acid lines, dub chord, bleep, sine sub, Detroit strings, minimal click, house
+    organ, trance pluck.
+- **Classic Synths**: Alpha Juno, CS-80, DX7 (six-operator FM), Juno-6, Jupiter, JX-8P,
+  Minimoog, Mono/Poly, OB-X, Odyssey, Polysix, PPG Wave (wavetables), Prophet-5, SID (the
   Commodore 64: pulse leads, filter basses, a chord voice for Jxy arpeggios, ring-mod bells and
-  drums) and Subharchord (the East German radio studios' subharmonic synthesizer: undertone
-  mixtures, a formant choir, bells, drones and sci-fi sweeps) styles.
-- **Init**: plain starting points.
+  drums), Solina and Subharchord (the East German radio studios' subharmonic synthesizer:
+  undertone mixtures, a formant choir, bells, drones and sci-fi sweeps) styles.
+- **Init & User**: plain starting points, and your own presets.
 
 **Ctrl-W** saves the current instrument as a user preset. User presets appear in the picker's
 **User** category. They are `.tki` files in the config folder's `presets/` directory:

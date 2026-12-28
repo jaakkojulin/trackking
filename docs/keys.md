@@ -24,7 +24,7 @@ Press **F1** in the app for this list on screen.
 | Ctrl-E | Export WAV, FLAC or a Csound score (.csd) |
 | Ctrl-N · Ctrl-Q | New song · Quit |
 | Ctrl-Z · Ctrl-Y | Undo · Redo |
-| Ctrl-B | Preset picker for the current instrument slot (any screen) |
+| Ctrl-B | Preset picker for the current instrument slot (any screen): ◂ ▸ category, PgUp/PgDn group, ▴ ▾ preset |
 | Ctrl-W | Save the current instrument as a user preset |
 
 ## Pattern editor (F2)

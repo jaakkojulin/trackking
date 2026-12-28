@@ -62,15 +62,88 @@ pub struct Picker {
     pub cursor: usize,
 }
 
+/// A line in the picker's left column.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum PickerRow {
+    /// Index into `Picker::groups()`.
+    Group(usize),
+    /// Index into `Picker::categories()`.
+    Cat(usize),
+}
+
 impl Picker {
+    /// The factory groups, with "User" added to the last one.
+    pub fn groups() -> Vec<(&'static str, Vec<&'static str>)> {
+        let mut g: Vec<_> = crate::instrument::factory::GROUPS
+            .iter()
+            .map(|(name, cats)| (*name, cats.to_vec()))
+            .collect();
+        if let Some(last) = g.last_mut() {
+            last.1.push("User");
+        }
+        g
+    }
+
+    /// Every category, group by group; "User" is last.
     pub fn categories() -> Vec<&'static str> {
-        let mut v = crate::instrument::factory::CATEGORIES.to_vec();
+        let mut v = crate::instrument::factory::categories();
         v.push("User");
         v
     }
 
+    /// Index into `categories()` of each group's first category.
+    fn group_starts() -> Vec<usize> {
+        Self::groups()
+            .iter()
+            .scan(0, |at, (_, c)| {
+                let start = *at;
+                *at += c.len();
+                Some(start)
+            })
+            .collect()
+    }
+
+    pub fn group_of(cat: usize) -> usize {
+        Self::group_starts()
+            .iter()
+            .rposition(|&s| s <= cat)
+            .unwrap_or(0)
+    }
+
+    /// The left column: every group, the current one opened to show its categories.
+    pub fn rows(&self) -> Vec<PickerRow> {
+        let open = Self::group_of(self.cat);
+        let starts = Self::group_starts();
+        let mut v = Vec::new();
+        for (g, (_, cats)) in Self::groups().iter().enumerate() {
+            v.push(PickerRow::Group(g));
+            if g == open {
+                v.extend((0..cats.len()).map(|i| PickerRow::Cat(starts[g] + i)));
+            }
+        }
+        v
+    }
+
+    /// Moves to the first category of the group `d` groups away (wrapping).
+    pub fn jump_group(&mut self, d: isize) {
+        let starts = Self::group_starts();
+        let n = starts.len() as isize;
+        let g = (Self::group_of(self.cat) as isize + d).rem_euclid(n);
+        self.cat = starts[g as usize];
+        self.cursor = 0;
+    }
+
     pub fn is_user(&self) -> bool {
-        self.cat == crate::instrument::factory::CATEGORIES.len()
+        self.cat + 1 == Self::categories().len()
+    }
+
+    /// Factory indices of the presets in the current category.
+    fn listing(&self) -> Vec<usize> {
+        if self.is_user() {
+            return Vec::new();
+        }
+        let cat = Self::categories()[self.cat];
+        crate::instrument::factory::listing(&self.factory, cat)
     }
 
     /// Names in the current category.
@@ -78,11 +151,9 @@ impl Picker {
         if self.is_user() {
             return self.user.iter().map(|p| p.name.clone()).collect();
         }
-        let cat = crate::instrument::factory::CATEGORIES[self.cat];
-        self.factory
-            .iter()
-            .filter(|p| p.category == cat)
-            .map(|p| p.instrument.name.clone())
+        self.listing()
+            .into_iter()
+            .map(|i| self.factory[i].instrument.name.clone())
             .collect()
     }
 
@@ -91,12 +162,8 @@ impl Picker {
             let p = self.user.get(self.cursor)?;
             return Some(crate::instrument::library::load(&p.path).map_err(|e| format!("{e:#}")));
         }
-        let cat = crate::instrument::factory::CATEGORIES[self.cat];
-        self.factory
-            .iter()
-            .filter(|p| p.category == cat)
-            .nth(self.cursor)
-            .map(|p| Ok(p.instrument.clone()))
+        let i = *self.listing().get(self.cursor)?;
+        Some(Ok(self.factory[i].instrument.clone()))
     }
 }
 
@@ -1466,9 +1533,16 @@ impl App {
             }
             Zone::PickerCats { top } => {
                 if let Some(Modal::Picker(mut p)) = self.modal.take() {
-                    let i = top + dy;
-                    if i < Picker::categories().len() && i != p.cat {
-                        p.cat = i;
+                    let cat = match p.rows().get(top + dy) {
+                        Some(PickerRow::Cat(c)) => Some(*c),
+                        // a closed group opens on its first category
+                        Some(PickerRow::Group(g)) if *g != Picker::group_of(p.cat) => {
+                            Some(Picker::group_starts()[*g])
+                        }
+                        _ => None,
+                    };
+                    if let Some(c) = cat.filter(|c| *c != p.cat) {
+                        p.cat = c;
                         p.cursor = 0;
                         self.audition(&p);
                     }
@@ -1623,14 +1697,14 @@ impl App {
             cat: 0,
             cursor: 0,
         };
-        // start where the current instrument lives, if it is a factory preset
+        // start where the current instrument lives (its home category), if it is a preset
         let name = &p.original.name;
-        let cats = crate::instrument::factory::CATEGORIES;
+        let cats = Picker::categories();
         if let Some(found) = p.factory.iter().find(|f| &f.instrument.name == name) {
             p.cat = cats.iter().position(|c| *c == found.category).unwrap_or(0);
             p.cursor = p.names().iter().position(|n| n == name).unwrap_or(0);
         } else if let Some(i) = p.user.iter().position(|u| &u.name == name) {
-            p.cat = cats.len();
+            p.cat = cats.len() - 1;
             p.cursor = i;
         }
         if let Some(Ok(inst)) = p.current() {
@@ -2429,6 +2503,14 @@ impl App {
                     KeyCode::Right | KeyCode::Tab => {
                         p.cat = (p.cat + 1) % cats;
                         p.cursor = 0;
+                        moved = true;
+                    }
+                    KeyCode::PageUp => {
+                        p.jump_group(-1);
+                        moved = true;
+                    }
+                    KeyCode::PageDown => {
+                        p.jump_group(1);
                         moved = true;
                     }
                     KeyCode::Up if p.cursor > 0 => {

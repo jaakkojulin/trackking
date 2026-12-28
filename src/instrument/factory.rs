@@ -5,41 +5,160 @@
 use super::presets::*;
 use super::*;
 
-pub const CATEGORIES: [&str; 33] = [
-    "Keys",
-    "Bass",
-    "Leads",
-    "Pads & Strings",
-    "Brass & Winds",
-    "Bells & Mallets",
-    "Drums",
-    "Rock Kit",
-    "Percussion",
-    "Rhythm Composer",
-    "Techno & Rave",
-    "Happy Hardcore",
-    "Italo Dance",
-    "Electro",
-    "Orchestral",
-    "Jupiter Style",
-    "Juno-6 Style",
-    "Alpha Juno Style",
-    "CS-80 Style",
-    "Mono/Poly Style",
-    "OB-X Style",
-    "Prophet-5 Style",
-    "Minimoog Style",
-    "Polysix Style",
-    "JX-8P Style",
-    "Odyssey Style",
-    "Solina Style",
-    "PPG Wave Style",
-    "DX7 Style",
-    "SID Style",
-    "Subharchord Style",
-    "Hits & FX",
-    "Init",
+/// The picker's two levels: groups, each with its categories in display order. The picker adds
+/// a "User" category to the last group.
+pub const GROUPS: [(&str, &[&str]); 5] = [
+    (
+        "Sounds",
+        &[
+            "Keys",
+            "Bass",
+            "Leads",
+            "Pads & Strings",
+            "Brass & Winds",
+            "Bells & Mallets",
+            "Orchestral",
+            "Hits & FX",
+        ],
+    ),
+    (
+        "Drum Machines",
+        &["Drums", "Rock Kit", "Percussion", "Rhythm Composer"],
+    ),
+    (
+        "Genres",
+        &["Electro", "Happy Hardcore", "Italo Dance", "Rave", "Techno"],
+    ),
+    (
+        "Classic Synths",
+        &[
+            "Alpha Juno Style",
+            "CS-80 Style",
+            "DX7 Style",
+            "Juno-6 Style",
+            "Jupiter Style",
+            "JX-8P Style",
+            "Minimoog Style",
+            "Mono/Poly Style",
+            "OB-X Style",
+            "Odyssey Style",
+            "Polysix Style",
+            "PPG Wave Style",
+            "Prophet-5 Style",
+            "SID Style",
+            "Solina Style",
+            "Subharchord Style",
+        ],
+    ),
+    ("Init & User", &["Init"]),
 ];
+
+/// Every factory category, group by group.
+pub fn categories() -> Vec<&'static str> {
+    GROUPS.iter().flat_map(|(_, c)| c.iter().copied()).collect()
+}
+
+/// Presets listed in a category besides their home one, by name: the Sounds categories gather
+/// the best of the synth styles and genres by instrument type.
+pub const ALSO: &[(&str, &[&str])] = &[
+    (
+        "Keys",
+        &[
+            "DX Tine Piano",
+            "DX Grand",
+            "Rave Piano",
+            "Harpsichord",
+            "PPG Organ Wave",
+            "House Organ",
+        ],
+    ),
+    (
+        "Bass",
+        &[
+            "Moog Bass",
+            "Moog Funk Bass",
+            "OBX Bass",
+            "JX Bass",
+            "DX Bass",
+            "Juno Sub Bass",
+            "AJ Square Bass",
+            "Acid Line",
+            "Reese Bass",
+            "SID Bass",
+        ],
+    ),
+    (
+        "Leads",
+        &[
+            "Moog Lead",
+            "CS Glide Lead",
+            "JP Sync Lead",
+            "Odyssey Lead",
+            "MP Unison Lead",
+            "OBX Lead",
+            "SID PWM Lead",
+            "Eurodance Lead",
+        ],
+    ),
+    (
+        "Pads & Strings",
+        &[
+            "JP Strings",
+            "Juno Strings",
+            "Juno PWM Pad",
+            "CS Strings",
+            "Solina Strings",
+            "OBX Sweep Pad",
+            "P5 Poly Pad",
+            "PPG Vocal Pad",
+            "DX Glass Pad",
+            "Orchestral Violins",
+        ],
+    ),
+    (
+        "Brass & Winds",
+        &[
+            "JP Brass",
+            "CS Brass",
+            "OBX Brass",
+            "P5 Sync Brass",
+            "DX Brass",
+            "JX Fanfare",
+            "French Horns",
+            "Trumpets",
+            "Moog Flute Lead",
+        ],
+    ),
+    (
+        "Bells & Mallets",
+        &[
+            "DX Tubular Bells",
+            "DX Harp",
+            "JP Cross Bell",
+            "CS Ring Bell",
+            "P5 Poly-Mod Bell",
+            "JX Metal Bell",
+            "Subharchord Space Bell",
+            "SID Ring Bell",
+        ],
+    ),
+    ("Percussion", &["Concert Timpani"]),
+];
+
+/// Indices into `lib` of the presets shown in `category`: its own, then those listed in `ALSO`.
+pub fn listing(lib: &[Preset], category: &str) -> Vec<usize> {
+    let mut v: Vec<usize> = (0..lib.len())
+        .filter(|&i| lib[i].category == category)
+        .collect();
+    for (_, names) in ALSO.iter().filter(|(c, _)| *c == category) {
+        for name in names.iter() {
+            if let Some(i) = lib.iter().position(|p| p.instrument.name == *name) {
+                v.push(i);
+            }
+        }
+    }
+    v
+}
 
 pub struct Preset {
     pub category: &'static str,
@@ -2400,22 +2519,27 @@ pub fn factory() -> Vec<Preset> {
             ],
         ),
         (
-            "Techno & Rave",
+            "Techno",
             vec![
                 acid_303(),
                 acid_square(),
-                hoover(),
-                rave_stab(),
-                reese_bass(),
-                house_organ(),
                 dub_chord(),
                 bleep(),
                 sine_sub(),
-                trance_pluck(),
-                euro_lead(),
                 detroit_strings(),
-                gabber_kick(),
                 minimal_click(),
+                house_organ(),
+                trance_pluck(),
+            ],
+        ),
+        (
+            "Rave",
+            vec![
+                hoover(),
+                rave_stab(),
+                reese_bass(),
+                euro_lead(),
+                gabber_kick(),
             ],
         ),
         (
@@ -2730,7 +2854,7 @@ fn default_sends(category: &str, i: &mut Instrument) {
         ("Hits & FX", _) => (0.1, 0.4),
         ("Rock Kit", "Rock Snare" | "Rock Tom") => (0.0, 0.3),
         ("Rock Kit", "Rock Ride" | "Rock Crash") => (0.0, 0.2),
-        ("Techno & Rave", _) => (0.0, 0.15),
+        ("Techno" | "Rave", _) => (0.0, 0.15),
         _ => (0.0, 0.0),
     };
     i.delay_send = delay;
@@ -2742,16 +2866,51 @@ mod tests {
     use super::*;
     use crate::engine::voice::{BLOCK, Voice};
 
+    /// Names are unique, so cross-listings (and the picker's name lookup) find one preset.
+    #[test]
+    fn cross_listings_resolve() {
+        let lib = factory();
+        let mut names: Vec<&str> = lib.iter().map(|p| p.instrument.name.as_str()).collect();
+        names.sort_unstable();
+        let n = names.len();
+        names.dedup();
+        assert_eq!(names.len(), n, "duplicate preset names");
+        for (cat, list) in ALSO {
+            assert!(
+                categories().contains(cat),
+                "ALSO names unknown category {cat}"
+            );
+            for name in list.iter() {
+                let p = lib.iter().find(|p| p.instrument.name == *name);
+                let p = p.unwrap_or_else(|| panic!("ALSO lists unknown preset {name}"));
+                assert_ne!(p.category, *cat, "{name} is already at home in {cat}");
+            }
+        }
+        let keys: Vec<&str> = listing(&lib, "Keys")
+            .into_iter()
+            .map(|i| lib[i].instrument.name.as_str())
+            .collect();
+        assert!(keys.contains(&"DX Piano") && keys.contains(&"DX Grand"));
+    }
+
     /// Every playable factory preset: finite, bounded, audible; and loudness roughly matched.
     #[test]
     fn factory_presets_are_sane() {
         let sr = 48000.0;
         let lib = factory();
         assert!(lib.len() >= 80, "only {} presets", lib.len());
-        for cat in CATEGORIES {
+        for cat in categories() {
             assert!(
                 lib.iter().any(|p| p.category == cat),
                 "empty category {cat}"
+            );
+        }
+        for p in &lib {
+            assert!(
+                categories().contains(&p.category),
+                "{} is in {}, which no group lists",
+                p.instrument.name,
+                p.category
             );
         }
         let mut report = Vec::new();

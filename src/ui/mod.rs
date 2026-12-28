@@ -772,33 +772,52 @@ fn draw_modal(buf: &mut Buffer, app: &App, area: Rect) {
             let b = centered(area, 76, area.height.saturating_sub(4).min(30));
             hit(app, b, Zone::ModalBox);
             let r = bevel(buf, b, t, Some(&title));
+            let groups = crate::app::Picker::groups();
             let cats = crate::app::Picker::categories();
+            let rows = p.rows();
             let dim = Style::default().fg(t.dim).bg(t.panel);
-            let cats_h = (cats.len() as u16).min(r.height.saturating_sub(3));
-            // scroll the categories to keep the current one in view, with ▴/▾ when cut off
-            let cat_top = p
-                .cat
+            let cats_h = (rows.len() as u16).min(r.height.saturating_sub(3));
+            // keep the current category in view, with ▴/▾ when the column is cut off
+            let at = rows
+                .iter()
+                .position(|row| *row == crate::app::PickerRow::Cat(p.cat))
+                .unwrap_or(0);
+            let cat_top = at
                 .saturating_sub(cats_h as usize / 2)
-                .min(cats.len().saturating_sub(cats_h as usize));
+                .min(rows.len().saturating_sub(cats_h as usize));
             hit(
                 app,
                 Rect::new(r.x + 1, r.y + 1, 20, cats_h),
                 Zone::PickerCats { top: cat_top },
             );
-            for (i, c) in cats.iter().enumerate().skip(cat_top).take(cats_h as usize) {
+            let open = crate::app::Picker::group_of(p.cat);
+            for (i, row) in rows.iter().enumerate().skip(cat_top).take(cats_h as usize) {
                 let y = r.y + 1 + (i - cat_top) as u16;
-                let st = if i == p.cat {
-                    Style::default()
-                        .fg(t.accent)
-                        .bg(t.hl_major)
-                        .add_modifier(Modifier::BOLD)
-                } else {
-                    t.label()
+                let (text, st) = match *row {
+                    crate::app::PickerRow::Group(g) => {
+                        let mark = if g == open { "▾" } else { "▸" };
+                        let st = Style::default()
+                            .fg(t.accent2)
+                            .bg(t.panel)
+                            .add_modifier(Modifier::BOLD);
+                        (format!("{mark} {}", groups[g].0), st)
+                    }
+                    crate::app::PickerRow::Cat(c) => {
+                        let st = if c == p.cat {
+                            Style::default()
+                                .fg(t.accent)
+                                .bg(t.hl_major)
+                                .add_modifier(Modifier::BOLD)
+                        } else {
+                            t.label()
+                        };
+                        (format!(" {}", cats[c]), st)
+                    }
                 };
                 fill(buf, Rect::new(r.x + 1, y, 20, 1), st);
-                put(buf, r.x + 2, y, c, st, r.x + 20);
+                put(buf, r.x + 2, y, &text, st, r.x + 20);
                 let more = (i == cat_top && cat_top > 0)
-                    || (i + 1 == cat_top + cats_h as usize && i + 1 < cats.len());
+                    || (i + 1 == cat_top + cats_h as usize && i + 1 < rows.len());
                 if more {
                     let arrow = if i == cat_top { "▴" } else { "▾" };
                     put(buf, r.x + 20, y, arrow, dim, r.x + 21);
@@ -911,7 +930,7 @@ fn draw_modal(buf: &mut Buffer, app: &App, area: Rect) {
                 app,
                 r.x + 1,
                 r.bottom() - 1,
-                "◂▸ category · ▴▾ preset · Enter use · Esc cancel · ^W saves user preset",
+                "◂▸ category · PgUp/Dn group · ▴▾ preset · Enter use · Esc cancel",
                 dim,
                 r.right(),
                 &[
@@ -1166,6 +1185,21 @@ mod tests {
         }
     }
 
+    /// At 80x24 the grouped column scrolls to keep a category deep in Classic Synths in view.
+    #[test]
+    fn preset_picker_fits_80x24() {
+        let mut song = crate::song::Song::new();
+        song.instruments[0] = crate::instrument::classic::sh_bass();
+        let mut app = app::build(song, None);
+        let mut term = Terminal::new(TestBackend::new(80, 24)).unwrap();
+        app.on_key(KeyEvent::new(KeyCode::Char('b'), KeyModifiers::CONTROL));
+        term.draw(|f| super::draw(f, &mut app)).unwrap();
+        let text = dump(&term);
+        println!("{text}");
+        assert!(text.contains("Subharchord Style") && text.contains("Subharchord Bass"));
+        assert!(text.contains("PgUp/Dn group"));
+    }
+
     #[test]
     fn preset_picker_auditions_cancels_and_picks() {
         let empty = std::env::temp_dir().join(format!("tkk-no-presets-{}", std::process::id()));
@@ -1192,14 +1226,23 @@ mod tests {
         app.on_key(key(KeyCode::Down));
         term.draw(|f| super::draw(f, &mut app)).unwrap();
         let text = dump(&term);
-        assert!(text.contains("Presets") && text.contains("Rhythm Composer"));
+        assert!(text.contains("Presets") && text.contains("▾ Sounds"));
+        assert!(text.contains("▸ Drum Machines") && !text.contains("Rhythm Composer"));
+        // DX Grand is at home in DX7 Style and also listed under Keys
+        let Some(crate::app::Modal::Picker(p)) = &app.modal else {
+            panic!("picker open")
+        };
+        assert!(p.names().iter().any(|n| n == "DX Grand"));
         println!("{text}");
         app.on_key(key(KeyCode::Esc));
         assert_eq!(app.song.instruments[0].name, "Init Synth", "Esc restores");
         assert!(!app.dirty);
-        // pick: from Init, Right ×11 wraps around through User to Rhythm Composer
+        // pick: from Init, PgDn wraps to Sounds, PgDn again to Drum Machines, ▸ ×3 to
+        // Rhythm Composer
         app.on_key(ctrl('b'));
-        for _ in 0..11 {
+        app.on_key(key(KeyCode::PageDown));
+        app.on_key(key(KeyCode::PageDown));
+        for _ in 0..3 {
             app.on_key(key(KeyCode::Right));
         }
         app.on_key(key(KeyCode::Down));
@@ -1321,15 +1364,34 @@ mod tests {
         assert_eq!(app.cur_inst, 1);
         let original = app.song.instruments[0].name.clone();
         draw(&mut app);
-        let c = find_hit(&app, |z| matches!(z, Zone::PickerCats { .. })).rect;
-        mouse(&mut app, down, c.x + 2, c.y + 1);
+        // clicking a closed group's header opens it on its first category
+        let h = find_hit(&app, |z| matches!(z, Zone::PickerCats { .. }));
+        let Zone::PickerCats { top } = h.zone else {
+            unreachable!()
+        };
+        let Some(app::Modal::Picker(p)) = &app.modal else {
+            panic!("picker open")
+        };
+        let rows = p.rows();
+        let (dy, g) = rows
+            .iter()
+            .enumerate()
+            .skip(top)
+            .find_map(|(i, r)| match r {
+                app::PickerRow::Group(g) if *g != app::Picker::group_of(p.cat) => Some((i, *g)),
+                _ => None,
+            })
+            .expect("a closed group in view");
+        let first = app::Picker::groups()[g].1[0];
+        mouse(&mut app, down, h.rect.x + 2, h.rect.y + (dy - top) as u16);
         draw(&mut app);
         let pl = find_hit(&app, |z| matches!(z, Zone::PickerList { .. })).rect;
         mouse(&mut app, down, pl.x + 2, pl.y + 2);
         let Some(app::Modal::Picker(p)) = &app.modal else {
             panic!("picker open")
         };
-        assert_eq!((p.cat, p.cursor), (1, 2));
+        assert_eq!(app::Picker::categories()[p.cat], first);
+        assert_eq!(p.cursor, 2);
         assert_eq!(app.song.instruments[0].name, p.names()[2], "auditioned");
         // a click outside the dialog cancels it
         mouse(&mut app, down, 0, 0);
