@@ -49,6 +49,9 @@ pub struct Voice {
     /// tracker-side gain (cell vol × channel vol × global) and pan, applied with ramps
     pub gain: f32,
     pub pan: f32,
+    /// Bitcrusher: held sample per channel and the resampling accumulator
+    crush_hold: [f32; 2],
+    crush_acc: f32,
     /// Glide: semitones still to slide (added to `pitch`) and the slide speed in semitones/s.
     pub glide: f32,
     pub glide_rate: f32,
@@ -255,6 +258,8 @@ impl Voice {
             self.lfo_rng = 1;
         }
         self.lfo_held = xorshift(&mut self.lfo_rng);
+        // the bitcrusher takes the first sample at once
+        self.crush_acc = 1.0;
         self.noise = if seed == 0 {
             0x9E37_79B9 ^ (age as u32).wrapping_mul(2654435761)
         } else {
@@ -367,6 +372,24 @@ impl Voice {
             }
             InstrumentKind::Empty => false,
         };
+        if let Some((step, rate)) = inst.crush(sr) {
+            for i in 0..n {
+                self.crush_acc += rate;
+                if self.crush_acc >= 1.0 {
+                    self.crush_acc -= 1.0;
+                    self.crush_hold = [l[i], r[i]];
+                }
+                let q = |x: f32| {
+                    if step > 0.0 {
+                        (x / step).round() * step
+                    } else {
+                        x
+                    }
+                };
+                l[i] = q(self.crush_hold[0]);
+                r[i] = q(self.crush_hold[1]);
+            }
+        }
         if self.killing {
             let step = 1.0 / (0.004 * sr);
             for i in 0..n {
@@ -919,6 +942,35 @@ mod tests {
         }
         out.truncate(count);
         out
+    }
+
+    #[test]
+    fn bitcrusher_holds_and_quantizes() {
+        let sr = 48000.0;
+        let inst = Instrument {
+            crush_bits: 3,
+            crush_rate: 4000.0,
+            ..presets::analog_lead()
+        };
+        let mut v = Voice::default();
+        v.start(1, &inst, 0, 60.0, 1.0, 1);
+        let (mut l, mut r) = ([0.0; BLOCK], [0.0; BLOCK]);
+        let mut out = Vec::new();
+        for _ in 0..40 {
+            v.render(&inst, sr, &mut l, &mut r);
+            out.extend_from_slice(&l);
+        }
+        let step = 2.0 / 8.0;
+        assert!(
+            out.iter()
+                .all(|x| ((x / step).round() * step - x).abs() < 1e-6)
+        );
+        assert!(out.iter().any(|x| *x != 0.0), "audible");
+        // 48 kHz held at 4 kHz: values change at most every 12 samples
+        let changes: Vec<usize> = (1..out.len()).filter(|&i| out[i] != out[i - 1]).collect();
+        assert!(changes.windows(2).all(|w| w[1] - w[0] >= 12), "{changes:?}");
+        // defaults leave the sound alone
+        assert!(presets::analog_pad().crush(sr).is_none());
     }
 
     #[test]

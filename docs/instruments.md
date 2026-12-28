@@ -13,6 +13,11 @@ after a note-off starts afresh. `Gxx` portamento works as before.
 **Duck** sets how far the song's sidechain duck lowers the instrument (see
 [effects](effects.md#sidechain-duck)).
 
+The **bitcrusher** gives any instrument, samples included, the grit of early samplers and
+game consoles: **Crush bits** lowers the resolution (16 = off, 8 is a classic sampler, 4 is
+harsh), and **Crush rate** resamples it by holding each sample (44100 Hz = off; a few
+thousand Hz gives the metallic aliasing of lo-fi drums and keys).
+
 ## Instrument types
 
 ### Sample

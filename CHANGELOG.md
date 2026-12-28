@@ -21,6 +21,8 @@ the new version's, and the GitHub release takes its notes from it.
 - Sidechain duck: in the song settings, "Duck trigger" picks an instrument (usually the kick)
   whose notes briefly lower every instrument with a "Duck" amount, which recover over "Duck
   release". Exports to Csound.
+- A bitcrusher for every instrument, samples included: "Crush bits" (16 = off) and "Crush
+  rate" (resampling by holding, 44100 Hz = off). Exports to Csound.
 
 ### Changed
 

@@ -165,11 +165,28 @@ fn common() -> Vec<ParamDef> {
             get: |i| i.duck,
             set: |i, v| i.duck = v,
         },
+        ParamDef {
+            label: "Crush bits",
+            kind: ParamKind::Int {
+                min: 1.0,
+                max: 16.0,
+                coarse: 4.0,
+                unit: "",
+            },
+            get: |i| i.crush_bits as f32,
+            set: |i, v| i.crush_bits = v.clamp(1.0, 16.0) as u8,
+        },
+        ParamDef {
+            label: "Crush rate",
+            kind: log(200.0, CRUSH_OFF, "Hz"),
+            get: |i| i.crush_rate,
+            set: |i, v| i.crush_rate = v,
+        },
     ]
 }
 
 /// Number of parameters shared by every instrument type (they come first).
-pub const COMMON_LEN: usize = 10;
+pub const COMMON_LEN: usize = 12;
 /// FM: common params, then algorithm and feedback, then 8 per operator (six operators).
 pub const FM_OP_START: usize = COMMON_LEN + 2;
 

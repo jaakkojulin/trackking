@@ -52,7 +52,32 @@ pub struct Instrument {
     pub legato: bool,
     /// How far the song's sidechain duck lowers this instrument, 0..1 (see `FxSettings`).
     pub duck: f32,
+    /// Bitcrusher: output resolution in bits (16 = off) and the rate it is resampled at, in Hz
+    /// (`CRUSH_OFF` and above = off), held between samples like a cheap sampler.
+    pub crush_bits: u8,
+    pub crush_rate: f32,
     pub kind: InstrumentKind,
+}
+
+/// `crush_rate` at or above this leaves the sound alone.
+pub const CRUSH_OFF: f32 = 44100.0;
+
+impl Instrument {
+    /// Whether the bitcrusher changes the sound: (quantizer step, held fraction per sample).
+    pub fn crush(&self, sr: f32) -> Option<(f32, f32)> {
+        let bits = self.crush_bits.clamp(1, 16);
+        let step = if bits < 16 {
+            2.0 / (1u32 << bits) as f32
+        } else {
+            0.0
+        };
+        let rate = if self.crush_rate < CRUSH_OFF {
+            (self.crush_rate.max(50.0) / sr).min(1.0)
+        } else {
+            1.0
+        };
+        (step > 0.0 || rate < 1.0).then_some((step, rate))
+    }
 }
 
 impl Default for Instrument {
@@ -68,6 +93,8 @@ impl Default for Instrument {
             glide: 0.0,
             legato: false,
             duck: 0.0,
+            crush_bits: 16,
+            crush_rate: CRUSH_OFF,
             kind: InstrumentKind::Empty,
         }
     }

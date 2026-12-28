@@ -164,7 +164,7 @@ pub fn csd(
         );
         o.push_str("  kpitch, kgl, kgr, kcut tkAuto p4, p5, p6\n");
         o.push_str(&body);
-        o.push_str(&outputs(inst));
+        o.push_str(&outputs(inst, srf));
         o.push_str("endin\n\n");
     }
     let fx = &song.fx;
@@ -219,6 +219,30 @@ giF2[] fillarray 1090, 1840, 2290, 840, 870
 ";
 
 const UDOS: &str = "\
+; Trackking's bitcrusher: resample by holding (irate = fraction of a held sample per sample, 1 =
+; every sample), then quantize to steps of istep (0 = full resolution).
+opcode tkCrush, aa, aaii
+  aL, aR, istep, irate xin
+  setksmps 1
+  kacc init 1
+  khl init 0
+  khr init 0
+  kacc += irate
+  if kacc >= 1 then
+    kacc -= 1
+    khl = k(aL)
+    khr = k(aR)
+  endif
+  if istep > 0 then
+    aL = round(khl / istep) * istep
+    aR = round(khr / istep) * istep
+  else
+    aL = khl
+    aR = khr
+  endif
+  xout aL, aR
+endop
+
 ; Trackking's AHDSR envelope, sample for sample: linear attack, hold, exponential decay and
 ; release (99% of the way in the given time), released at frame igate.
 opcode tkEnv, a, iiiiii
@@ -344,9 +368,13 @@ fn env(var: &str, e: &Adsr) -> String {
 }
 
 /// Gains, note-cut fade, mix and sends. Expects `aL`, `aR` (the voice before gain and pan).
-fn outputs(inst: &Instrument) -> String {
+fn outputs(inst: &Instrument, sr: f32) -> String {
+    let mut s = String::new();
+    if let Some((step, rate)) = inst.crush(sr) {
+        let _ = writeln!(s, "  aL, aR tkCrush aL, aR, {}, {}", n(step), n(rate));
+    }
     // the engine ramps gain changes over a 64-frame block, starting from silence
-    let mut s = String::from(
+    s.push_str(
         "  agl interp lineto(kgl, 64 / sr)\n  agr interp lineto(kgr, 64 / sr)\n  \
          afade linseg 0, 64 / sr, 1\n  akill tkKill p9\n  \
          aoL = aL * agl * afade * akill\n  aoR = aR * agr * afade * akill\n  \
@@ -1584,6 +1612,46 @@ mod tests {
                     ..base.clone()
                 };
                 let tag = format!("glide{k}-{legato}");
+                let (x, y) = both(song_for(inst), &dir, &tag);
+                let (px, py) = (profile(&x), profile(&y));
+                let d: Vec<f32> = (0..3).map(|i| py[i] - px[i]).collect();
+                println!(
+                    "{tag}: level {:+.2} low {:+.2} high {:+.2}",
+                    d[0], d[1], d[2]
+                );
+                assert!(d.iter().all(|v| v.abs() < 1.0), "{tag}: {d:?}");
+            }
+        }
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    /// The bitcrusher on a synth, an FM and a drum instrument.
+    #[test]
+    #[ignore]
+    fn bitcrusher_sounds_the_same_in_csound() {
+        if !csound_available() {
+            eprintln!("csound not found; skipping");
+            return;
+        }
+        let dir = std::env::temp_dir().join(format!("tkk-csound-crush-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let insts = [
+            crate::instrument::presets::analog_lead(),
+            crate::instrument::presets::fm_epiano(),
+            crate::instrument::factory::snare_909(),
+        ];
+        for (k, base) in insts.into_iter().enumerate() {
+            for (bits, rate) in [
+                (6u8, 8000.0),
+                (16, 3000.0),
+                (4, crate::instrument::CRUSH_OFF),
+            ] {
+                let inst = Instrument {
+                    crush_bits: bits,
+                    crush_rate: rate,
+                    ..base.clone()
+                };
+                let tag = format!("crush{k}-{bits}-{rate}");
                 let (x, y) = both(song_for(inst), &dir, &tag);
                 let (px, py) = (profile(&x), profile(&y));
                 let d: Vec<f32> = (0..3).map(|i| py[i] - px[i]).collect();
