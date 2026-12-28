@@ -310,3 +310,72 @@ pub fn cr_metal_beat() -> Instrument {
         },
     )
 }
+
+// ------------------------------------------------------------------------------- Simmons
+// The SDS-V's hexagonal pads: each drum an oscillator swept down in pitch and a burst of
+// filtered noise. It had kick, snare and toms only; the hats came from a drum machine. The
+// toms (the Simmons Tom, and the Simmons Bend Tom below) sound at the note played.
+
+/// The electronic kick: a sine swept down a long way, with a click.
+pub fn simmons_kick() -> Instrument {
+    super::factory::drum(
+        "Simmons Kick",
+        0.9,
+        Analog {
+            osc_mix: 0.0,
+            noise_level: 0.12,
+            cutoff: 1400.0,
+            filter_env_amount: 1.2,
+            filter_env: Adsr::new(0.0005, 0.08, 0.0, 0.05),
+            pitch_env_amount: 20.0,
+            pitch_env_decay: 0.09,
+            amp_env: Adsr::new(0.0005, 0.55, 0.0, 0.15),
+            drive: 0.3,
+            vel_sens: 0.5,
+            ..base(Wave::Sine, Wave::Sine)
+        },
+    )
+}
+
+/// The synthetic crack: a short swept tone under a burst of bright noise. Play around D-4.
+pub fn simmons_snare() -> Instrument {
+    super::factory::drum(
+        "Simmons Snare",
+        0.6,
+        Analog {
+            osc_mix: 0.6,
+            filter: FilterType::LowPass,
+            cutoff: 5500.0,
+            resonance: 0.2,
+            filter_env_amount: 0.8,
+            filter_env: Adsr::new(0.0005, 0.2, 0.3, 0.08),
+            pitch_env_amount: 14.0,
+            pitch_env_decay: 0.05,
+            amp_env: Adsr::new(0.0005, 0.32, 0.0, 0.12),
+            drive: 0.35,
+            vel_sens: 0.6,
+            ..base(Wave::Sine, Wave::Noise)
+        },
+    )
+}
+
+/// The long "pew": a deeper, slower sweep than the Simmons Tom, for big fills.
+pub fn simmons_bend_tom() -> Instrument {
+    super::factory::drum(
+        "Simmons Bend Tom",
+        0.85,
+        Analog {
+            osc_mix: 0.0,
+            noise_level: 0.15,
+            cutoff: 1600.0,
+            filter_env_amount: 1.5,
+            filter_env: Adsr::new(0.0005, 0.25, 0.0, 0.1),
+            pitch_env_amount: 24.0,
+            pitch_env_decay: 0.45,
+            amp_env: Adsr::new(0.0005, 1.3, 0.0, 0.3),
+            key_track: 0.6,
+            vel_sens: 0.5,
+            ..base(Wave::Sine, Wave::Sine)
+        },
+    )
+}

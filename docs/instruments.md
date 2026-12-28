@@ -120,7 +120,10 @@ The 300 or so factory presets are in these groups:
   timpani that sound at the pitch of the note played), and Hits & FX.
 - **Drum Machines**: Drums, Rock Kit (acoustic-style, made with the Drum type), Percussion,
   Rhythm Composer (808/909-style kits), LinnDrum Style (punchy early-80s kit with a gated
-  snare and tuned toms) and CR-78 Style (soft rhythm box: snap snare, guiro, bongos, metal beat).
+  snare and tuned toms), CR-78 Style (soft rhythm box: snap snare, guiro, bongos, metal beat)
+  and Simmons Style (the hexagonal-pad electronic kit: a swept kick, a synthetic snare, the
+  Simmons Tom and a deeper Bend Tom, all sounding at the note played; like the SDS-V, no
+  hats).
 - **Genres**:
   - **Ambient**: late-70s and 80s generative ambient: a soft FM Tape Bell made for loops, a
     Glass Shimmer, a Drift Pad whose filter breathes on its own, a Deep Drone, Wind and a

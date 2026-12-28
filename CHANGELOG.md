@@ -11,6 +11,8 @@ the new version's, and the GitHub release takes its notes from it.
 
 ### Added
 
+- A Simmons Style drum kit: a swept Simmons Kick, a Simmons Snare, the Simmons Tom (moved
+  here, still listed under Drums) and a deeper Simmons Bend Tom for long fills.
 - Trap presets after mid-2010s melodic trap (a short kick, a long Trap 808 that glides between
   notes, clap, snap, hats for rolls, a bell for hooks, bitcrushed Crushed Keys made from the
   M1 piano, a night pad), and a new example song, "Concrete Bloom": half-time trap at 140 BPM

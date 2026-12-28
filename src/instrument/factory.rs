@@ -30,6 +30,7 @@ pub const GROUPS: [(&str, &[&str]); 5] = [
             "Rhythm Composer",
             "LinnDrum Style",
             "CR-78 Style",
+            "Simmons Style",
         ],
     ),
     (
@@ -91,6 +92,7 @@ pub fn categories() -> Vec<&'static str> {
 /// Presets listed in a category besides their home one, by name: the Sounds categories gather
 /// the best of the synth styles and genres by instrument type.
 pub const ALSO: &[(&str, &[&str])] = &[
+    ("Drums", &["Simmons Tom"]),
     (
         "Keys",
         &[
@@ -2554,7 +2556,6 @@ pub fn factory() -> Vec<Preset> {
                 open_hat(),
                 rimshot(),
                 big_tom(),
-                simmons_tom(),
             ],
         ),
         (
@@ -2994,6 +2995,15 @@ pub fn factory() -> Vec<Preset> {
                 super::machines::cr_guiro(),
                 super::machines::cr_bongo(),
                 super::machines::cr_metal_beat(),
+            ],
+        ),
+        (
+            "Simmons Style",
+            vec![
+                super::machines::simmons_kick(),
+                super::machines::simmons_snare(),
+                simmons_tom(),
+                super::machines::simmons_bend_tom(),
             ],
         ),
         (
