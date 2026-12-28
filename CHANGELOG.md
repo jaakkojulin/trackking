@@ -25,6 +25,8 @@ the new version's, and the GitHub release takes its notes from it.
   undertone mixtures, a formant choir, a space bell, a drone, a sci-fi sweep, a bass and an
   interval-signal blip.
 - Example song Funkstille: a slow 60s radio-play piece on the Subharchord presets.
+- Example song Sarabande: Handel's Sarabande from the Suite in D minor (HWV 437), theme and
+  both variations from the 1733 first edition, as a tour of synthesizer styles.
 
 Songs that use the new ring mod, noise decay or subharmonics open in 0.2.2, which plays them
 without those settings.

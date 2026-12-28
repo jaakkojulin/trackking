@@ -26,6 +26,8 @@ pub mod nightcarriage;
 #[cfg(test)]
 pub mod polarorbit;
 #[cfg(test)]
+pub mod sarabande;
+#[cfg(test)]
 pub mod warehouse303;
 #[cfg(test)]
 pub mod zeropage;
