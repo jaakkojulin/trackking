@@ -24,6 +24,8 @@ pub mod neonrain;
 #[cfg(test)]
 pub mod nightcarriage;
 #[cfg(test)]
+pub mod notteinfinita;
+#[cfg(test)]
 pub mod polarorbit;
 #[cfg(test)]
 pub mod sarabande;

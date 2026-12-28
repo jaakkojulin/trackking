@@ -5,7 +5,7 @@
 use super::presets::*;
 use super::*;
 
-pub const CATEGORIES: [&str; 32] = [
+pub const CATEGORIES: [&str; 33] = [
     "Keys",
     "Bass",
     "Leads",
@@ -18,6 +18,7 @@ pub const CATEGORIES: [&str; 32] = [
     "Rhythm Composer",
     "Techno & Rave",
     "Happy Hardcore",
+    "Italo Dance",
     "Electro",
     "Orchestral",
     "Jupiter Style",
@@ -2433,6 +2434,21 @@ pub fn factory() -> Vec<Preset> {
             ],
         ),
         (
+            "Italo Dance",
+            vec![
+                super::italo::kick(),
+                super::italo::clap(),
+                super::italo::open_hat(),
+                super::italo::shaker(),
+                super::italo::bass(),
+                super::italo::lead(),
+                super::italo::pluck(),
+                super::italo::pad(),
+                super::italo::vox(),
+                super::italo::sweep(),
+            ],
+        ),
+        (
             "Electro",
             vec![
                 robot_choir(),
@@ -2681,6 +2697,10 @@ fn default_sends(category: &str, i: &mut Instrument) {
         (_, "JP Sync Lead" | "JP Unison Lead") => (0.25, 0.3),
         ("Jupiter Style", _) => (0.05, 0.3),
         (_, "Juno Arp" | "AJ Pluck" | "MP Arp Pluck") => (0.3, 0.2),
+        ("Italo Dance", "Italo Lead" | "Italo Vox" | "Italo Pluck") => (0.35, 0.3),
+        ("Italo Dance", "Italo Pad" | "Italo Sweep") => (0.0, 0.45),
+        ("Italo Dance", "Italo Clap") => (0.1, 0.2),
+        ("Italo Dance", _) => (0.0, 0.05),
         ("Happy Hardcore", "HC Hook Saw" | "Helium Vox") => (0.2, 0.25),
         ("Happy Hardcore", "Rave Piano" | "HC Clap" | "HC Roll Snare") => (0.1, 0.25),
         ("Happy Hardcore", "Euphoria Pad" | "Rave Riser") => (0.0, 0.45),

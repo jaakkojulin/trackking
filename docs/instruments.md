@@ -93,6 +93,9 @@ The 200+ factory presets are in these categories:
 - **Happy Hardcore**: a short overdriven kick, clap, a snare that follows the note for
   climbing rolls, offbeat hat and bass, rave piano, a supersaw hook, the "Helium Vox"
   formant lead, a euphoric pad and a ten-second noise riser.
+- **Italo Dance**: a round kick, clap, offbeat open hat and shaker, an octave-bouncing bass,
+  a hollow chorused lead made for long echoes, a pluck for arpeggios, a soft pad, the
+  "Italo Vox" formant voice, and a falling noise sweep.
 - **Orchestral**: violins, cellos, contrabasses, pizzicato, harpsichord, French horns,
   trumpets, and concert timpani that sound at the pitch of the note played.
 - **Classic synths**: Jupiter, Juno-6, Alpha Juno, CS-80, Mono/Poly, OB-X, Prophet-5, Minimoog,

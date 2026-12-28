@@ -34,6 +34,9 @@ the new version's, and the GitHub release takes its notes from it.
 - Happy Hardcore presets: kick, clap, pitched roll snare, offbeat hat and bass, rave piano,
   supersaw hook, Helium Vox, Euphoria Pad and a riser.
 - Example song Zuckerwatte: happy hardcore at 197 BPM.
+- Italo Dance presets: kick, clap, open hat, shaker, octave bass, hollow lead, pluck, pad,
+  Italo Vox and a falling sweep.
+- Example song Notte Infinita: Italo dance at 140 BPM.
 
 Songs that use the new ring mod, noise decay or subharmonics open in 0.2.2, which plays them
 without those settings.
