@@ -40,3 +40,14 @@ Each song has a tempo-synced stereo ping-pong **delay** and a **reverb**. Set th
 settings (F4): delay time in rows, feedback, tone and level; reverb size, damping and level. Each
 instrument decides how much it sends to them with its **Delay send** and **Reverb send**
 parameters (F3). Factory presets come with sensible sends.
+
+## Sidechain duck
+
+The "pumping" of house, trance and EDM: every note of one instrument briefly lowers others,
+which then swell back. In the song settings (F4), **Duck trigger** picks the instrument whose
+notes start the duck (usually the kick) and **Duck release** is how long the others take to
+recover. Each instrument's **Duck** parameter (F3) sets how far it dips: 0 leaves it alone, 1
+silences it for a moment. The duck lowers the instrument's delay and reverb sends too.
+
+Notes on a muted channel still trigger the duck, so a silent "ghost" instrument on its own
+channel can drive the pump without being heard.

@@ -178,6 +178,9 @@ pub struct Engine {
     /// the current tempo) and seconds since the engine started.
     clock_rows: f64,
     clock_secs: f64,
+    /// Sidechain duck: seconds since the last trigger, and the envelope level it started from.
+    duck_t: f32,
+    duck_from: f32,
     /// Offline export only: records every voice for score export.
     pub recorder: Option<Box<record::Recorder>>,
     visited: Vec<u64>,
@@ -227,6 +230,8 @@ impl Engine {
             play_frames: 0,
             clock_rows: 0.0,
             clock_secs: 0.0,
+            duck_t: f32::INFINITY,
+            duck_from: 0.0,
             recorder: None,
             visited: vec![0; 256 * 256 / 64 * 4],
             inbox: Vec::new(),
@@ -437,6 +442,10 @@ impl Engine {
         let pitch = midi_note as f32 + inst.transpose as f32;
         self.voices[i].start(inst_no, inst, channel, pitch, velocity, self.age);
         self.voices[i].row_secs = self.row_secs();
+        if song.fx.duck_source == inst_no {
+            self.duck_from = self.duck_level();
+            self.duck_t = 0.0;
+        }
         if let InstrumentKind::Analog(a) = &inst.kind
             && !a.lfo_retrig
         {
@@ -524,6 +533,14 @@ impl Engine {
         }
     }
 
+    /// The sidechain duck envelope now, 0..1.
+    fn duck_level(&self) -> f32 {
+        if self.song.fx.duck_source == 0 {
+            return 0.0;
+        }
+        fx::duck_env(self.duck_t, self.duck_from, self.song.fx.duck_release)
+    }
+
     /// Length of a pattern row in seconds at the current tempo and speed.
     fn row_secs(&self) -> f32 {
         self.seq.speed.max(1) as f32 * 2.5 / self.seq.tempo.max(32) as f32
@@ -531,6 +548,9 @@ impl Engine {
 
     fn render_block(&mut self, n: usize) {
         let row_secs = self.row_secs();
+        // the duck is part of each ducked voice's gain, so it ramps like volume (and records)
+        let duck = self.duck_level();
+        self.duck_t += n as f32 / self.sr;
         self.clock_secs += n as f64 / self.sr as f64;
         self.clock_rows += n as f64 / (row_secs * self.sr) as f64;
         self.mix_l[..n].fill(0.0);
@@ -556,6 +576,7 @@ impl Engine {
             let ch = v.channel;
             let muted = ch < MAX_CHANNELS && song.channel_settings.get(ch).is_some_and(|c| c.mute);
             let g = if muted { 0.0 } else { v.gain };
+            let g = g * (1.0 - inst.duck.clamp(0.0, 1.0) * duck);
             let angle = (v.pan.clamp(-1.0, 1.0) + 1.0) * FRAC_PI_4;
             let tl = g * angle.cos() * std::f32::consts::SQRT_2;
             let tr = g * angle.sin() * std::f32::consts::SQRT_2;
@@ -641,7 +662,7 @@ impl Engine {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::song::{Cell, Song};
 
@@ -709,6 +730,78 @@ mod tests {
         let v = record_glide(0.0, true);
         assert_eq!(v.len(), 1);
         assert!(!v[0].points.iter().any(|p| p.pitch > 60.5 && p.pitch < 66.5));
+    }
+
+    /// A held pad (instrument 2) ducked by a trigger (instrument 1) every four rows.
+    pub(crate) fn ducked_song(duck: f32) -> Song {
+        let mut s = Song::new();
+        s.instruments = vec![
+            crate::instrument::presets::kick(),
+            crate::instrument::presets::analog_pad(),
+        ];
+        s.instruments[1].duck = duck;
+        s.fx.duck_source = 1;
+        s.fx.duck_release = 0.2;
+        s.set_channels(2);
+        s.orders = vec![0, crate::song::ORDER_END];
+        let p = s.pattern_mut(0);
+        *p.cell_mut(0, 1).unwrap() = Cell {
+            note: 49,
+            instrument: 2,
+            ..Default::default()
+        };
+        for row in (8..32).step_by(4) {
+            *p.cell_mut(row, 0).unwrap() = Cell {
+                note: 37,
+                instrument: 1,
+                ..Default::default()
+            };
+        }
+        *p.cell_mut(32, 0).unwrap() = Cell {
+            effect: 3,
+            ..Default::default()
+        };
+        s
+    }
+
+    #[test]
+    fn sidechain_ducks_and_recovers() {
+        let mut e = Engine::new(Arc::new(ducked_song(0.8)), 48000.0);
+        e.recorder = Some(Box::default());
+        e.stop_at_end = true;
+        e.play(PlayMode::Song, 0, 0);
+        let mut buf = vec![0.0; 2 * 256];
+        while !e.ended {
+            e.render(&mut buf);
+        }
+        let rec = e.recorder.take().unwrap();
+        let pad = rec.voices.iter().find(|v| v.inst == 2).unwrap();
+        let gain_at = |secs: f32| {
+            let f = (secs * 48000.0) as u64;
+            pad.points
+                .iter()
+                .rev()
+                .find(|p| p.frame <= f)
+                .unwrap()
+                .gain_l
+        };
+        // a row is 0.12 s; triggers at rows 8, 12, ...
+        let before = gain_at(0.9);
+        let dipped = gain_at(0.96 + 0.01);
+        let back = gain_at(0.96 + 0.3);
+        assert!(dipped < before * 0.3, "dip {dipped} vs {before}");
+        assert!((back - before).abs() < 0.01, "recovers: {back} vs {before}");
+        // duck 0: untouched
+        let mut e = Engine::new(Arc::new(ducked_song(0.0)), 48000.0);
+        e.recorder = Some(Box::default());
+        e.stop_at_end = true;
+        e.play(PlayMode::Song, 0, 0);
+        while !e.ended {
+            e.render(&mut buf);
+        }
+        let rec = e.recorder.take().unwrap();
+        let pad = rec.voices.iter().find(|v| v.inst == 2).unwrap();
+        assert_eq!(pad.points.len(), 1, "no gain changes without a duck amount");
     }
 
     #[test]

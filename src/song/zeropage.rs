@@ -326,6 +326,7 @@ pub fn demo_song() -> Song {
         reverb_size: 0.3,
         reverb_damp: 0.5,
         reverb_level: 0.5,
+        ..Default::default()
     };
     // the chip is mono; a slight spread for headphones
     s.channel_settings[V2].pan = -0.2;

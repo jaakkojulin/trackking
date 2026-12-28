@@ -2113,7 +2113,7 @@ impl App {
         }
     }
 
-    pub const SONG_FIELDS: [&'static str; 20] = [
+    pub const SONG_FIELDS: [&'static str; 22] = [
         "Song name",
         "Tempo",
         "Speed",
@@ -2134,6 +2134,8 @@ impl App {
         "Reverb size",
         "Reverb damping",
         "Reverb level",
+        "Duck trigger",
+        "Duck release",
     ];
 
     pub fn song_field_value(&self, i: usize) -> String {
@@ -2160,6 +2162,11 @@ impl App {
             17 => format!("{:.2}", s.fx.reverb_size),
             18 => format!("{:.2}", s.fx.reverb_damp),
             19 => format!("{:.2}", s.fx.reverb_level),
+            20 => match s.fx.duck_source {
+                0 => "Off".into(),
+                n => format!("instrument {n:02}"),
+            },
+            21 => format!("{:.2} s", s.fx.duck_release),
             _ => String::new(),
         }
     }
@@ -2213,6 +2220,14 @@ impl App {
                     _ => (&mut f.reverb_level, 1.5),
                 };
                 *v = (*v + 0.01 * dd as f32).clamp(0.0, hi);
+            }
+            20 => {
+                let max = self.song.instruments.len().min(99) as i64;
+                self.song.fx.duck_source = add(self.song.fx.duck_source as i64, 0, max) as u8;
+            }
+            21 => {
+                self.song.fx.duck_release =
+                    (self.song.fx.duck_release + 0.01 * dd as f32).clamp(0.02, 2.0)
             }
             _ => {}
         }

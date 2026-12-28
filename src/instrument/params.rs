@@ -159,11 +159,17 @@ fn common() -> Vec<ParamDef> {
             get: |i| i.legato as u8 as f32,
             set: |i, v| i.legato = v >= 0.5,
         },
+        ParamDef {
+            label: "Duck",
+            kind: LEVEL,
+            get: |i| i.duck,
+            set: |i, v| i.duck = v,
+        },
     ]
 }
 
 /// Number of parameters shared by every instrument type (they come first).
-pub const COMMON_LEN: usize = 9;
+pub const COMMON_LEN: usize = 10;
 /// FM: common params, then algorithm and feedback, then 8 per operator (six operators).
 pub const FM_OP_START: usize = COMMON_LEN + 2;
 

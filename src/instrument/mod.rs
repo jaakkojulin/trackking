@@ -50,6 +50,8 @@ pub struct Instrument {
     /// A new note while the previous one still sounds only changes the pitch (gliding if
     /// `glide` is set), without restarting the envelopes: TB-303 slides, 808 glides.
     pub legato: bool,
+    /// How far the song's sidechain duck lowers this instrument, 0..1 (see `FxSettings`).
+    pub duck: f32,
     pub kind: InstrumentKind,
 }
 
@@ -65,6 +67,7 @@ impl Default for Instrument {
             reverb_send: 0.0,
             glide: 0.0,
             legato: false,
+            duck: 0.0,
             kind: InstrumentKind::Empty,
         }
     }

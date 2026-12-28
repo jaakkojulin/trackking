@@ -10,6 +10,9 @@ Legato on, a new note that arrives while the previous one still sounds only chan
 (sliding if Glide is set) and the envelopes carry on: TB-303 slides, or 808 bass glides. A note
 after a note-off starts afresh. `Gxx` portamento works as before.
 
+**Duck** sets how far the song's sidechain duck lowers the instrument (see
+[effects](effects.md#sidechain-duck)).
+
 ## Instrument types
 
 ### Sample

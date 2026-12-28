@@ -397,6 +397,7 @@ pub fn demo_song() -> Song {
         reverb_size: 0.8,
         reverb_damp: 0.4,
         reverb_level: 0.9,
+        ..Default::default()
     };
     for (ch, pan) in [
         (CH_TICK, 0.3),

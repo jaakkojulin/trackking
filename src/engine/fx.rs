@@ -21,6 +21,24 @@ pub struct FxSettings {
     pub reverb_damp: f32,
     /// Return level of the reverb.
     pub reverb_level: f32,
+    /// Sidechain duck: each note of this instrument (1-based, 0 = off) lowers instruments with a
+    /// "Duck" amount, which then recover over `duck_release` seconds.
+    pub duck_source: u8,
+    pub duck_release: f32,
+}
+
+/// Rise time of the duck envelope, in seconds.
+pub const DUCK_ATTACK: f32 = 0.005;
+
+/// The duck envelope (0..1) `t` seconds after a trigger that found it at `from`: a short rise to
+/// full, then a smooth return to zero over `release` seconds.
+pub fn duck_env(t: f32, from: f32, release: f32) -> f32 {
+    if t < DUCK_ATTACK {
+        from + (1.0 - from) * t / DUCK_ATTACK
+    } else {
+        let u = (t - DUCK_ATTACK) / release.max(0.01);
+        if u < 1.0 { (1.0 - u) * (1.0 - u) } else { 0.0 }
+    }
 }
 
 impl Default for FxSettings {
@@ -33,6 +51,8 @@ impl Default for FxSettings {
             reverb_size: 0.7,
             reverb_damp: 0.4,
             reverb_level: 0.8,
+            duck_source: 0,
+            duck_release: 0.3,
         }
     }
 }

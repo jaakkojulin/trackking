@@ -18,6 +18,9 @@ the new version's, and the GitHub release takes its notes from it.
 - "Glide" and "Legato" for every instrument: new notes slide from the channel's previous note,
   and with legato a note that overlaps the previous one changes pitch without restarting the
   envelopes, for TB-303 slides and 808 glides.
+- Sidechain duck: in the song settings, "Duck trigger" picks an instrument (usually the kick)
+  whose notes briefly lower every instrument with a "Duck" amount, which recover over "Duck
+  release". Exports to Csound.
 
 ### Changed
 

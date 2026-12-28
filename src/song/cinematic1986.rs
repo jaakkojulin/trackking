@@ -382,6 +382,7 @@ pub fn demo_song() -> Song {
         reverb_size: 0.8,
         reverb_damp: 0.4,
         reverb_level: 0.8,
+        ..Default::default()
     };
     let pans: [(usize, f32); 9] = [
         (CH_HAT, 0.3),

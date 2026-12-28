@@ -1597,6 +1597,27 @@ mod tests {
         std::fs::remove_dir_all(dir).ok();
     }
 
+    /// The sidechain duck reaches Csound as gain automation.
+    #[test]
+    #[ignore]
+    fn sidechain_duck_sounds_the_same_in_csound() {
+        if !csound_available() {
+            eprintln!("csound not found; skipping");
+            return;
+        }
+        let dir = std::env::temp_dir().join(format!("tkk-csound-duck-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let (x, y) = both(crate::engine::tests::ducked_song(0.8), &dir, "duck");
+        let (px, py) = (profile(&x), profile(&y));
+        let d: Vec<f32> = (0..3).map(|i| py[i] - px[i]).collect();
+        println!(
+            "duck: level {:+.2} low {:+.2} high {:+.2}",
+            d[0], d[1], d[2]
+        );
+        assert!(d.iter().all(|v| v.abs() < 1.0), "{d:?}");
+        std::fs::remove_dir_all(dir).ok();
+    }
+
     /// All 40 FM algorithms, with feedback, through the engine and through Csound.
     #[test]
     #[ignore]
