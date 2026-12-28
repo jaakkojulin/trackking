@@ -93,14 +93,14 @@ pub(super) fn theme(b1: &str, b2: &str, b4: &str) -> String {
 }
 
 /// One note or rest: start row, note (None = rest), length in rows.
-type Event = (usize, Option<u8>, usize);
+pub(super) type Event = (usize, Option<u8>, usize);
 
 /// Rows per quarter note (a row is an eighth of the 3/2 bar).
 const ROWS_PER_QUARTER: f32 = 2.0;
 pub(super) const BAR: usize = 12;
 pub(super) const SECTION: usize = 16 * BAR;
 
-fn parse(voice: &str) -> Vec<Event> {
+pub(super) fn parse(voice: &str) -> Vec<Event> {
     let mut row = 0;
     let mut out = Vec::new();
     for tok in voice.split_whitespace().filter(|t| *t != "|") {
@@ -116,7 +116,7 @@ fn parse(voice: &str) -> Vec<Event> {
     out
 }
 
-fn pitch(name: &str) -> u8 {
+pub(super) fn pitch(name: &str) -> u8 {
     let b = name.as_bytes();
     let pc = match b[0] {
         b'C' => 0,

@@ -2181,6 +2181,35 @@ pub fn anthem_guitar() -> Instrument {
     )
 }
 
+pub fn keytar_lead() -> Instrument {
+    Instrument {
+        glide: 0.035,
+        legato: true,
+        ..ana(
+            "Keytar Lead",
+            0.34,
+            Analog {
+                osc2: Wave::Square,
+                osc2_detune: 7.0,
+                osc_mix: 0.45,
+                pulse_width: 0.35,
+                drive: 0.85,
+                cutoff: 3200.0,
+                resonance: 0.25,
+                filter_env_amount: 1.0,
+                filter_env: Adsr::new(0.003, 0.35, 0.55, 0.3),
+                amp_env: Adsr::new(0.004, 0.3, 0.9, 0.25),
+                key_track: 0.5,
+                lfo_rate: 5.8,
+                lfo_pitch: 0.25,
+                lfo_delay: 0.35,
+                hpf: 120.0,
+                ..base(Wave::Saw, Wave::Square)
+            },
+        )
+    }
+}
+
 pub fn tambourine() -> Instrument {
     let mut a = metal(7000.0, 0.14);
     a.noise_level = 0.9;
@@ -2495,6 +2524,7 @@ pub fn factory() -> Vec<Preset> {
                 analog_lead(),
                 night_lead(),
                 anthem_guitar(),
+                keytar_lead(),
                 space_lead(),
                 ether_lead(),
                 laser_harp(),

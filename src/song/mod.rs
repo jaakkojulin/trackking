@@ -40,6 +40,8 @@ pub mod polarorbit;
 #[cfg(test)]
 pub mod sarabande;
 #[cfg(test)]
+pub mod sarabande87;
+#[cfg(test)]
 pub mod sarabandegrave;
 #[cfg(test)]
 pub mod stahlwerk;

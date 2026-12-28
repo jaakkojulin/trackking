@@ -9,6 +9,13 @@ the new version's, and the GitHub release takes its notes from it.
 
 ## [Unreleased]
 
+### Added
+
+- A Keytar Lead preset (Leads): a bright, overdriven saw and square that glides between
+  connected notes, with delayed vibrato.
+- "Sarabande '87": Handel's Sarabande as 80s stadium rock on the Keytar Lead, with
+  neoclassical runs, trills, twin leads, a shred variation and a section in 7/8.
+
 ## [0.2.5] - 2026-12-29
 
 ### Added
