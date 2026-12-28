@@ -1,18 +1,9 @@
-//! "Underpass": 1994 jungle at 165 BPM, on the Jungle presets. A funk break cut into one-bar
-//! chops and re-sequenced every bar (rolls, stutters, pitched-up snares, half-time drops,
-//! late hits), a melodic dub sub-bass that slides between its notes, reggae skanks on the
-//! half-time offbeats, ragga horn stabs into the echo, a dub siren and reverse cymbals.
-//!
-//! Arrangement (64-row patterns of four bars, about 5.8 s each, E minor, Em – C – Am – B7):
-//! intro (pads, siren, the break muffled and opening) · first run · half-time section with
-//! the siren · second run with stabs · breakdown (no drums: bass, pads, echoes) · last run,
-//! the busiest · outro (the break closes up again).
+//! "Underpass": 1994 jungle, 165 BPM, E minor.
 
 use super::demo::{n, put, put_fx, release_idle_channels};
 use super::*;
 use crate::instrument::{dnb, jungle};
 
-// instruments (1-based)
 const KICK: u8 = 1;
 const SNARE: u8 = 2;
 const HAT: u8 = 3;
@@ -50,8 +41,6 @@ const G: u8 = 7;
 const A: u8 = 9;
 const B: u8 = 11;
 
-/// A bar's chord: the pad's (and skank's) triad, the stab's root and fifth, and the dub
-/// bass phrase (row, length, pitch class, octave).
 #[derive(Clone, Copy)]
 struct Chord {
     triad: [(u8, u8); 3],
@@ -91,9 +80,7 @@ enum Fx {
     None,
     /// Qxx: retrigger every x ticks
     Roll(u8),
-    /// SDx: delay the hit x ticks
     Late(u8),
-    /// a sixteenth-note triplet over this row and the next (Q04, then SD2 on the next row)
     Triplet,
 }
 
@@ -101,7 +88,6 @@ const K: u8 = 0;
 const S: u8 = 1;
 const GH: u8 = 2;
 
-/// A chop: one bar of hits (row, drum, volume, semitones up, effect).
 type Chop = &'static [(usize, u8, u8, u8, Fx)];
 
 const CHOPS: [Chop; 9] = [
@@ -202,22 +188,16 @@ const CHOPS: [Chop; 9] = [
 
 #[derive(Clone, Copy)]
 struct Parts {
-    /// the chop for each bar, or none
     chops: Option<[usize; 4]>,
     ride: bool,
     hats: bool,
     sub: bool,
     pad: bool,
     skank: bool,
-    /// ragga stabs: on the first beat, and answered in the third bar
     stabs: bool,
-    /// the siren over the first two bars
     siren: bool,
-    /// a reverse cymbal swelling over the last bar
     reverse: bool,
-    /// the break through a filter: Zxx at the start and end of the pattern
     muffle: Option<(u8, u8)>,
-    /// the last pattern: the Em rings out after one bar
     end: bool,
 }
 
@@ -235,7 +215,6 @@ const NONE: Parts = Parts {
     end: false,
 };
 
-/// A note with a note-off at its end, unless something already sits there.
 fn note(p: &mut Pattern, row: usize, ch: usize, len: usize, (note, inst, vol): (u8, u8, u8)) {
     put(p, row, ch, note, inst, vol);
     let end = row + len;
@@ -342,7 +321,6 @@ fn pattern(x: Parts) -> Pattern {
         }
     }
     if x.end {
-        // one more kick, the bass and the Em chord left to ring out in the echoes
         let at = BAR;
         put(&mut p, at, CH_KICK, c5, KICK, 60);
         put_fx(&mut p, at, CH_KICK, b'Z', 0x40);
@@ -411,7 +389,6 @@ pub fn demo_song() -> Song {
         s.instruments[i as usize - 1].delay_send = d;
         s.instruments[i as usize - 1].reverb_send = r;
     }
-    // dub echo on the dotted eighth, a dark room
     s.fx = crate::engine::fx::FxSettings {
         delay_rows: 3.0,
         delay_feedback: 0.55,
@@ -423,7 +400,6 @@ pub fn demo_song() -> Song {
         duck_source: KICK,
         duck_release: 0.12,
     };
-    // the kick cuts a little room in the pad and the bass
     for (i, duck) in [(PAD, 0.3), (SUB, 0.2)] {
         s.instruments[i as usize - 1].duck = duck;
     }
@@ -452,7 +428,7 @@ pub fn demo_song() -> Song {
     };
 
     s.patterns = vec![
-        // intro: the pad and the siren, then the break, muffled and opening
+        // intro
         Parts {
             pad: true,
             siren: true,
@@ -527,7 +503,6 @@ pub fn demo_song() -> Song {
             reverse: true,
             ..run([2, 2, 3, 7])
         },
-        // second run, with the stabs
         Parts {
             stabs: true,
             pad: true,
@@ -568,7 +543,7 @@ pub fn demo_song() -> Song {
             reverse: true,
             ..run([0, 3, 1, 7])
         },
-        // breakdown: the bass and the pad, echoes, the siren
+        // breakdown
         Parts {
             sub: true,
             pad: true,
@@ -652,7 +627,7 @@ pub fn demo_song() -> Song {
             reverse: true,
             ..run([8, 4, 3, 7])
         },
-        // outro: the break closes up again, the pad and the siren stay
+        // outro
         Parts {
             pad: true,
             muffle: Some((0x40, 0x24)),

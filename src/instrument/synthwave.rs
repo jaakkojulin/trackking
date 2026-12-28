@@ -1,8 +1,4 @@
-//! Synthwave presets, after 2010s outrun at 95–118 BPM. The genre is made of the classic 80s
-//! sounds, so most of the Synthwave category lists presets from elsewhere (the LinnDrum Style
-//! kit with its gated snare, the SH-101 Style sub bass, the Juno arp and strings, the D-50
-//! bells, the anthem guitar); these two add what was missing: a bright, wide lead that glides,
-//! and the electronic tom of the fills.
+//! Synthwave presets.
 
 use super::drum::{Drum, DrumMode, mode};
 use super::factory::{ana, base};
@@ -10,8 +6,6 @@ use super::*;
 
 const OFF: DrumMode = mode(1.0, 0.0, 0.1);
 
-/// Four detuned saws spread wide, bright and singing: notes that follow on glide into each
-/// other, and the vibrato comes in late on held notes.
 pub fn outrun_lead() -> Instrument {
     Instrument {
         glide: 0.05,
@@ -43,8 +37,6 @@ pub fn outrun_lead() -> Instrument {
     }
 }
 
-/// The electronic tom: a pitched body sweeping down fast, a little noise on top. Tuned by the
-/// note, for fills that run down the kit.
 pub fn electronic_tom() -> Instrument {
     Instrument {
         volume: 0.55,

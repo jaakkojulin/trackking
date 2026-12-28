@@ -1,9 +1,4 @@
-//! "Warehouse 303": a 132 BPM acid techno track in A minor, built from the Rhythm Composer,
-//! Techno, Rave and TB-303 Style presets. The acid line is played as on a 303: the 303
-//! Squelch (the 303 Distorted in the drops) glides into a note that follows straight on, and
-//! a note cut a half step early (SC3) restarts the envelope on the next one. Shows off Zxx
-//! filter sweeps on the acid line, the delay send on dub chords and bleeps, the kick ducking
-//! the chords, stabs, hoover and sub, and a hoover drop.
+//! "Warehouse 303": a 132 BPM acid techno track in A minor.
 //!
 //! Arrangement (64-row patterns, 4 bars each):
 //! intro · build · groove A · breakdown · riser · drop · dub groove · drop · outro
@@ -164,8 +159,7 @@ fn pattern(l: Layers) -> Pattern {
         let inst = if l.acid_dist { ACID_DIST } else { ACID };
         for row in 0..64 {
             let z = z0 as i32 + (z1 as i32 - z0 as i32) * row as i32 / 63;
-            // a note that slides into the next keeps sounding (the preset glides into it);
-            // otherwise it is cut a half step early, so the next note starts afresh
+            // a note cut early (SC3) makes the next one restart instead of gliding
             let slides_on = matches!(riff[(row + 1) % 16], Some((_, _, _, true)));
             match riff[row % 16] {
                 Some((pc, oct, accent, _)) => {
@@ -347,7 +341,6 @@ pub fn demo_song() -> Song {
         duck_source: KICK,
         duck_release: 0.15,
     };
-    // the kick ducks the chords, stabs, hoover and (a little) the sub; the acid cuts through
     for (i, duck) in [(CHORD, 0.3), (STAB, 0.35), (HOOVER, 0.3), (SUB, 0.15)] {
         s.instruments[i as usize - 1].duck = duck;
     }

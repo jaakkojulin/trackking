@@ -1,18 +1,9 @@
-//! "Stahlwerk": late-80s EBM at 122 BPM, on the EBM & Industrial presets: a stomping kick, a
-//! crushed snare and hats, anvils and machine clank, the MS-20 Style sequencer bass playing a
-//! sixteenth-note riff that leans on the Phrygian F (opened with Zxx sweeps), steel stabs
-//! moving E – F – E – G over the E pedal, a barked formant voice (Zxx picks each vowel), the
-//! MS-20 scream lead, a drone and the hiss of the machine hall.
-//!
-//! Arrangement (64-row patterns of four bars, about 7.9 s each, E Phrygian):
-//! machine hall · the bass riff opening up · the groove · voice · stabs · voice break · full
-//! body · scream lead · hard stop · finale · run-down.
+//! "Stahlwerk": late-80s EBM, 122 BPM, E Phrygian.
 
 use super::demo::{n, put, put_fx};
 use super::*;
 use crate::instrument::{classic2, ebm};
 
-// instruments (1-based)
 const KICK: u8 = 1;
 const SNARE: u8 = 2;
 const HAT: u8 = 3;
@@ -53,7 +44,6 @@ const G: u8 = 7;
 const A: u8 = 9;
 const B: u8 = 11;
 
-/// The bass riff, two bars of sixteenths: (pitch class, octave), every step played.
 const RIFF: [[(u8, u8); 16]; 2] = [
     [
         (E, 2),
@@ -93,7 +83,6 @@ const RIFF: [[(u8, u8); 16]; 2] = [
     ],
 ];
 
-/// The stab chords, one a bar over the E pedal: i – ♭II – i – ♭III.
 const STABS: [[(u8, u8); 3]; 4] = [
     [(E, 4), (G, 4), (B, 4)],
     [(F, 4), (A, 4), (C, 5)],
@@ -101,17 +90,14 @@ const STABS: [[(u8, u8); 3]; 4] = [
     [(G, 4), (B, 4), (D, 5)],
 ];
 
-/// Vowels for the voice, as Zxx values (the formant filter moves one vowel per octave).
 const AH: u8 = 0x40;
 const EH: u8 = 0x50;
 const EE: u8 = 0x60;
 const OH: u8 = 0x70;
 const OO: u8 = 0x80;
 
-/// A shout: (bar, row, vowel, pitch class, length in rows).
 type Shout = (usize, usize, u8, u8, usize);
 
-/// The chant over the groove.
 const CHANT: &[Shout] = &[
     (0, 0, AH, E, 3),
     (0, 6, OH, E, 2),
@@ -123,7 +109,6 @@ const CHANT: &[Shout] = &[
     (3, 8, OH, F, 6),
 ];
 
-/// Calls into the empty hall of the break, left to the echo.
 const CALLS: &[Shout] = &[
     (0, 0, AH, E, 6),
     (1, 8, OH, F, 6),
@@ -132,7 +117,6 @@ const CALLS: &[Shout] = &[
     (3, 8, OO, E, 8),
 ];
 
-/// The scream lead, eight bars: (bar, row, length, pitch class, octave).
 const LEAD_LINE: &[(usize, usize, usize, u8, u8)] = &[
     (0, 0, 8, E, 5),
     (0, 8, 4, F, 5),
@@ -160,31 +144,21 @@ const LEAD_LINE: &[(usize, usize, usize, u8, u8)] = &[
 #[derive(Clone, Copy)]
 struct Parts {
     kick: bool,
-    /// snare and offbeat hats
     beat: bool,
-    /// sixteenth hats as well
     hats16: bool,
-    /// machine clank on the off-sixteenths
     metal: bool,
-    /// anvil strikes at the ends of bars 2 and 4
     anvil: bool,
     bass: bool,
-    /// a Zxx sweep on the bass through the pattern: (from, to)
     bass_z: Option<(u8, u8)>,
     stabs: bool,
     chant: bool,
     calls: bool,
     lead: bool,
-    /// which half of the lead line
     half: usize,
-    /// the drone and the hiss hold across patterns: started or released where they change
     drone: bool,
     hiss: bool,
-    /// a noise burst on the downbeat
     burst: bool,
-    /// everything stops dead at this row, a noise burst marking the cut
     stop: Option<usize>,
-    /// only the first bar is played (the last pattern)
     end: bool,
 }
 
@@ -208,7 +182,6 @@ const NONE: Parts = Parts {
     end: false,
 };
 
-/// A note with a note-off at its end, unless something already sits there.
 fn note(p: &mut Pattern, row: usize, ch: usize, len: usize, (note, inst, vol): (u8, u8, u8)) {
     put(p, row, ch, note, inst, vol);
     let end = row + len;
@@ -323,7 +296,6 @@ fn pattern(x: Parts) -> Pattern {
         put(&mut p, stop, CH_KICK, c5, KICK, 62);
     }
     if x.end {
-        // the last hit, the machines left humming
         put(&mut p, 0, CH_ANVIL, n(E, 4), ANVIL, 52);
         for ch in [CH_BASS, CH_VOICE, CH_LEAD] {
             put(&mut p, 2, ch, NOTE_OFF, 0, VOL_NONE);
@@ -384,7 +356,6 @@ pub fn demo_song() -> Song {
         s.instruments[i as usize - 1].delay_send = d;
         s.instruments[i as usize - 1].reverb_send = r;
     }
-    // a dotted-eighth echo and a hard, dark hall
     s.fx = crate::engine::fx::FxSettings {
         delay_rows: 3.0,
         delay_feedback: 0.4,
@@ -434,7 +405,6 @@ pub fn demo_song() -> Song {
             anvil: true,
             ..hall
         },
-        // the bass riff opening up, then the kick
         Parts {
             bass: true,
             bass_z: Some((0x10, 0x2C)),
@@ -482,7 +452,7 @@ pub fn demo_song() -> Song {
             chant: true,
             ..body
         },
-        // voice break: the calls into the hall, the bass sweeping back in
+        // voice break
         Parts {
             calls: true,
             anvil: true,
@@ -537,7 +507,7 @@ pub fn demo_song() -> Song {
             stabs: true,
             ..body
         },
-        // hard stop: three bars, then nothing; the hall and the calls alone
+        // hard stop
         Parts {
             stabs: true,
             chant: true,
@@ -580,7 +550,7 @@ pub fn demo_song() -> Song {
             stop: Some(3 * BAR + 8),
             ..body
         },
-        // run-down: the groove without its top, then the hall
+        // run-down
         groove,
         Parts {
             bass: true,
@@ -607,12 +577,10 @@ pub fn demo_song() -> Song {
         }
         was = (x.drone, x.hiss);
     }
-    // the end: the drone and hiss fade out over the last bars
     let last = s.patterns.last_mut().unwrap();
     for ch in [CH_DRONE, CH_HISS] {
         put(last, 32, ch, NOTE_OFF, 0, VOL_NONE);
     }
-    // every other part that drops out is released
     for p in &mut s.patterns {
         for ch in 0..CH_DRONE {
             let idle = (0..p.rows).all(|r| p.cell(r, ch).note == NOTE_NONE);

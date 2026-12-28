@@ -1,8 +1,4 @@
-//! House presets, after late-80s deep house at 118–126 BPM: a soft, round kick on every beat,
-//! gentle clap and rimshot, swung hats and shaker over tuned congas, a warm syncopated bass,
-//! a mellow electric piano for minor-ninth chord stabs, a warm string pad and a breathy vocal
-//! fragment. Swing the hats, shaker, congas and piano (song Swing around 56%), keep the kick,
-//! clap and bass straight, and let the kick duck the pad and bass a little.
+//! House presets: late-80s deep house.
 
 use super::drum::{Drum, DrumMode, mode};
 use super::factory::{ana, base, fm, op};
@@ -18,7 +14,6 @@ fn kit(name: &str, volume: f32, d: Drum) -> Instrument {
 
 const OFF: DrumMode = mode(1.0, 0.0, 0.1);
 
-/// Soft and round: a deep thump with little beater, so it sits under the bass.
 pub fn kick() -> Instrument {
     kit(
         "House Kick",
@@ -39,7 +34,6 @@ pub fn kick() -> Instrument {
     )
 }
 
-/// A gentle, roomy clap for beats two and four.
 pub fn clap() -> Instrument {
     kit(
         "House Clap",
@@ -59,7 +53,6 @@ pub fn clap() -> Instrument {
     )
 }
 
-/// A dry wooden rimshot for syncopated accents.
 pub fn rim() -> Instrument {
     kit(
         "House Rim",
@@ -78,7 +71,6 @@ pub fn rim() -> Instrument {
     )
 }
 
-/// Tight and soft, for swung sixteenths.
 pub fn hat() -> Instrument {
     kit(
         "House Hat",
@@ -100,7 +92,6 @@ pub fn hat() -> Instrument {
     )
 }
 
-/// The offbeat open hat; the next note on its channel, or a note-off, chokes it.
 pub fn open_hat() -> Instrument {
     kit(
         "House Open Hat",
@@ -140,7 +131,6 @@ pub fn shaker() -> Instrument {
     )
 }
 
-/// Tuned by the note: C-5 is a mid conga, play around it for a two-drum pattern.
 pub fn conga() -> Instrument {
     kit(
         "House Conga",
@@ -166,8 +156,6 @@ pub fn conga() -> Instrument {
     )
 }
 
-/// Warm and round with a soft pluck: saw and sub through a low-pass that closes quickly.
-/// Play it syncopated, between the kicks.
 pub fn deep_bass() -> Instrument {
     Instrument {
         nna: Nna::Cut,
@@ -192,8 +180,6 @@ pub fn deep_bass() -> Instrument {
     }
 }
 
-/// A mellow electric piano: a soft 1:1 body with only a hint of tine, so minor-ninth chords
-/// stay warm rather than bright. Velocity brings out the bark.
 pub fn deep_epiano() -> Instrument {
     fm(
         "Deep E.Piano",
@@ -209,7 +195,6 @@ pub fn deep_epiano() -> Instrument {
     )
 }
 
-/// Warm strings, slow to open, chorused wide.
 pub fn deep_pad() -> Instrument {
     ana(
         "Deep Pad",
@@ -234,7 +219,6 @@ pub fn deep_pad() -> Instrument {
     )
 }
 
-/// A breathy "ah" closing to "oh": short vocal fragments to answer the chords.
 pub fn vocal_chop() -> Instrument {
     Instrument {
         nna: Nna::Cut,

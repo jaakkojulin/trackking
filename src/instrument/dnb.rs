@@ -1,8 +1,4 @@
-//! Drum & Bass presets, after late-90s liquid drum & bass at 170–176 BPM: a tight kick and a
-//! crisp snare for a rolling two-step break (play the ghost notes on the same snare, softly),
-//! a bright closed hat and a ride, a clean sub to sit under the Reese, a dark, slowly moving
-//! atmosphere pad, and rain to fill the space. Pair with the Wavestation and D-50 Style pads
-//! and bells.
+//! Drum & Bass presets: late-90s liquid drum & bass.
 
 use super::drum::{Drum, DrumMode, mode};
 use super::factory::{ana, base};
@@ -18,7 +14,6 @@ fn kit(name: &str, volume: f32, d: Drum) -> Instrument {
 
 const OFF: DrumMode = mode(1.0, 0.0, 0.1);
 
-/// Short and tight: a break kick that leaves the low end to the sub.
 pub fn kick() -> Instrument {
     kit(
         "DnB Kick",
@@ -39,7 +34,6 @@ pub fn kick() -> Instrument {
     )
 }
 
-/// Crisp and cracking, with a woody body; at low volume it is the ghost note.
 pub fn snare() -> Instrument {
     kit(
         "DnB Snare",
@@ -65,7 +59,6 @@ pub fn snare() -> Instrument {
     )
 }
 
-/// Bright and very short, for the shuffling sixteenths of the break.
 pub fn hat() -> Instrument {
     kit(
         "DnB Hat",
@@ -87,7 +80,6 @@ pub fn hat() -> Instrument {
     )
 }
 
-/// A ride with a clear bell ping and a long shimmer.
 pub fn ride() -> Instrument {
     kit(
         "DnB Ride",
@@ -110,8 +102,6 @@ pub fn ride() -> Instrument {
     )
 }
 
-/// A clean, round sub: nearly a sine, with a little drive for weight. Notes that follow on
-/// glide into each other.
 pub fn sub() -> Instrument {
     Instrument {
         nna: Nna::Cut,
@@ -134,7 +124,6 @@ pub fn sub() -> Instrument {
     }
 }
 
-/// Dark and wide, slowly breathing through its filter: the space the music floats in.
 pub fn atmos_pad() -> Instrument {
     ana(
         "Atmosphere Pad",
@@ -162,7 +151,6 @@ pub fn atmos_pad() -> Instrument {
     )
 }
 
-/// Soft rain: hiss broken into droplets by a fast random LFO. Hold a note.
 pub fn rain() -> Instrument {
     ana(
         "Rain",

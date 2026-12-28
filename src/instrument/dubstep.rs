@@ -1,8 +1,4 @@
-//! Dubstep presets, after 2008–10 UK dubstep at 140 BPM half-time: a deep, tight kick, a big
-//! snare for beat three, crisp hats and a rim for the shuffle, three wobble basses synced to
-//! the tempo (quarters, eighths and eighth triplets: switching between them writes the
-//! rhythm), a pure sub and a dark pad. The dub siren, the dub chord and the 2600 laser sweep
-//! are listed here too.
+//! Dubstep presets.
 
 use super::drum::{Drum, DrumMode, mode};
 use super::factory::{ana, base};
@@ -18,7 +14,6 @@ fn kit(name: &str, volume: f32, d: Drum) -> Instrument {
 
 const OFF: DrumMode = mode(1.0, 0.0, 0.1);
 
-/// Deep and tight: a short click on a low body that leaves room for the sub.
 pub fn kick() -> Instrument {
     kit(
         "Dubstep Kick",
@@ -39,7 +34,6 @@ pub fn kick() -> Instrument {
     )
 }
 
-/// The big one on beat three: a cracking body, a long noise tail, a little drive.
 pub fn snare() -> Instrument {
     kit(
         "Dubstep Snare",
@@ -60,7 +54,6 @@ pub fn snare() -> Instrument {
     )
 }
 
-/// A crisp, short closed hat for the shuffled sixteenths.
 pub fn hat() -> Instrument {
     kit(
         "Dubstep Hat",
@@ -83,7 +76,6 @@ pub fn hat() -> Instrument {
     )
 }
 
-/// A dry woody rim for the offbeat accents.
 pub fn rim() -> Instrument {
     kit(
         "Dubstep Rim",
@@ -104,8 +96,6 @@ pub fn rim() -> Instrument {
     )
 }
 
-/// A wobble: saw and square an octave apart through a resonant low-pass that a tempo-synced
-/// LFO opens and closes, restarting with each note. `sync` indexes `LFO_SYNC`.
 fn wobble(name: &str, sync: u8) -> Instrument {
     Instrument {
         glide: 0.04,
@@ -133,22 +123,18 @@ fn wobble(name: &str, sync: u8) -> Instrument {
     }
 }
 
-/// The slow, rolling wobble: one sweep a beat.
 pub fn wobble_quarter() -> Instrument {
     wobble("Wobble 1/4", 9)
 }
 
-/// The driving wobble: two sweeps a beat.
 pub fn wobble_eighth() -> Instrument {
     wobble("Wobble 1/8", 6)
 }
 
-/// The stuttering wobble: three sweeps a beat.
 pub fn wobble_triplet() -> Instrument {
     wobble("Wobble 1/8T", 4)
 }
 
-/// A pure sine sub that glides between notes, under the wobbles.
 pub fn sub() -> Instrument {
     Instrument {
         glide: 0.04,
@@ -166,7 +152,6 @@ pub fn sub() -> Instrument {
     }
 }
 
-/// Minor chords in the dark: detuned saws, low-passed, a slow swell and a long release.
 pub fn dark_pad() -> Instrument {
     ana(
         "Dark Pad",

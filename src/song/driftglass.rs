@@ -1,18 +1,10 @@
-//! "Driftglass": slow generative ambient at 70 BPM in D Lydian, on the Ambient presets. Short
-//! bell and pluck phrases repeat in loops of different lengths (74, 102, 130 and 166 rows), so
-//! they meet in ever-new combinations and the melody writes itself. Under them a deep drone on
-//! D, wind, and a pad drifting between Dmaj7 and E over D (the Lydian colour); Wavestation
-//! Style pads in the middle, D-50 Style bells at the turns, ARP 2600 Style chatter and a soft
-//! CR-78 Style pulse in the third section.
-//!
-//! Four sections of about 75 s (64-row patterns, 13.7 s each): drone · bells over the pad ·
-//! a gentle pulse · return to the drone.
+//! "Driftglass": generative ambient, 70 BPM, D Lydian. The loops have different lengths so
+//! they drift in and out of phase.
 
 use super::demo::{n, put};
 use super::*;
 use crate::instrument::{ambient, classic2, machines};
 
-// instruments (1-based)
 const DRONE: u8 = 1;
 const WIND: u8 = 2;
 const PAD: u8 = 3;
@@ -57,7 +49,6 @@ const ROWS: usize = 64;
 const PATTERNS: usize = 22;
 const BAR: usize = 16;
 
-// section boundaries, in rows from the start
 const BELLS: usize = 5 * ROWS;
 const PULSE: usize = 11 * ROWS;
 const RETURN: usize = 17 * ROWS;
@@ -72,8 +63,6 @@ const GS: u8 = 8;
 const A: u8 = 9;
 const B: u8 = 11;
 
-/// A loop: a phrase of (offset, pitch class, octave, volume) repeating every `period` rows
-/// from `start` until `end`, fading in over its first pass and out over its last.
 struct Loop {
     ch: usize,
     inst: u8,
@@ -81,7 +70,6 @@ struct Loop {
     start: usize,
     end: usize,
     phrase: &'static [(usize, u8, u8, u8)],
-    /// note length in rows for sustaining sounds (0: let it ring)
     hold: usize,
 }
 
@@ -138,14 +126,12 @@ const LOOPS: [Loop; 5] = [
     },
 ];
 
-/// 0..1: rising over `fade` rows after `start`, falling over `fade` rows before `end`.
 fn level(t: usize, start: usize, end: usize, fade: usize) -> f32 {
     let up = (t.saturating_sub(start)) as f32 / fade as f32;
     let down = (end.saturating_sub(t)) as f32 / fade as f32;
     up.min(down).clamp(0.0, 1.0)
 }
 
-/// Writes on the song's timeline, across the patterns.
 struct Timeline(Vec<Pattern>);
 
 impl Timeline {
@@ -225,7 +211,6 @@ pub fn demo_song() -> Song {
         s.instruments[i as usize - 1].delay_send = d;
         s.instruments[i as usize - 1].reverb_send = r;
     }
-    // a slow dotted-quarter echo and a very large, soft hall
     s.fx = crate::engine::fx::FxSettings {
         delay_rows: 6.0,
         delay_feedback: 0.55,
@@ -261,7 +246,6 @@ pub fn demo_song() -> Song {
             .collect(),
     );
 
-    // the floor: the drone all through, the wind leaving for the pulse and returning
     tl.put(0, CH_DRONE, n(D, 2), DRONE, 20);
     tl.off(END + 32, CH_DRONE);
     tl.put(0, CH_WIND, n(C, 5), WIND, 34);
@@ -269,7 +253,6 @@ pub fn demo_song() -> Song {
     tl.put(RETURN, CH_WIND, n(C, 5), WIND, 34);
     tl.off(END, CH_WIND);
 
-    // the pad drifting between Dmaj7 and E over D, every six bars
     let chords: [[(u8, u8); 3]; 2] = [[(FS, 4), (A, 4), (CS, 5)], [(E, 4), (GS, 4), (B, 4)]];
     let lows: [[(u8, u8); 2]; 2] = [[(D, 3), (A, 3)], [(E, 3), (B, 3)]];
     let mut t = ROWS;
@@ -294,7 +277,6 @@ pub fn demo_song() -> Song {
         tl.off(RETURN + ROWS + 32, ch);
     }
 
-    // the loops, each on its own cycle
     for lp in &LOOPS {
         let mut base = lp.start;
         while base < lp.end {
@@ -314,13 +296,11 @@ pub fn demo_song() -> Song {
         }
     }
 
-    // D-50 bells marking the turns
     for (t, pc, oct) in [(BELLS, D, 5), (PULSE, A, 4), (RETURN, FS, 5), (END, D, 5)] {
         tl.put(t, CH_FANTASIA, n(pc, oct), FANTASIA, 36);
         tl.off(t + 40, CH_FANTASIA);
     }
 
-    // the pulse: a soft rhythm box fading in and out again
     let (from, to) = (PULSE, RETURN + ROWS);
     for t in (from..to).step_by(2) {
         let g = level(t, from, to, 2 * ROWS);

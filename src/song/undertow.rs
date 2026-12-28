@@ -1,19 +1,9 @@
-//! "Undertow": 2008–10 UK dubstep at 140 BPM half-time in G minor, on the Dubstep presets: a
-//! deep kick and a big snare on beat three, shuffled hats and rims, a pure sub under a wobble
-//! riff that writes its rhythm by switching between the three synced wobbles (quarters,
-//! eighths, eighth triplets), a dark pad moving Gm – E♭ – Cm – D, the dub siren and dub chord
-//! stabs into the echo, and the 2600 laser sweep for the builds. The kick ducks the bass and
-//! pad.
-//!
-//! Arrangement (64-row patterns of four bars, about 6.9 s each):
-//! dark intro (pad, siren) · hats and sub · build · first drop · half-step breakdown · build ·
-//! second drop · outro.
+//! "Undertow": 2008–10 UK dubstep, 140 BPM half-time, G minor.
 
 use super::demo::{n, put, put_fx};
 use super::*;
 use crate::instrument::{classic2, dubstep, factory, jungle};
 
-// instruments (1-based)
 const KICK: u8 = 1;
 const SNARE: u8 = 2;
 const HAT: u8 = 3;
@@ -51,10 +41,8 @@ const G: u8 = 7;
 const A: u8 = 9;
 const AS: u8 = 10;
 
-/// A riff bar: (row, length in rows, pitch class, octave, wobble).
 type RiffBar = &'static [(usize, usize, u8, u8, u8)];
 
-/// The first drop's riff, four bars.
 const RIFF_A: [RiffBar; 4] = [
     &[(0, 6, G, 1, W8), (8, 4, G, 1, W8T), (12, 4, AS, 1, W8)],
     &[(0, 8, G, 1, W4), (8, 4, F, 1, W8), (12, 4, D, 2, W8T)],
@@ -62,7 +50,6 @@ const RIFF_A: [RiffBar; 4] = [
     &[(0, 6, DS, 2, W4), (6, 2, D, 2, W8), (8, 8, D, 1, W8T)],
 ];
 
-/// The second drop's riff: busier, more triplets, climbing at the end.
 const RIFF_B: [RiffBar; 4] = [
     &[
         (0, 4, G, 1, W8T),
@@ -90,7 +77,6 @@ const RIFF_B: [RiffBar; 4] = [
     ],
 ];
 
-/// The pad, a chord a bar: Gm – E♭ – Cm – D (scientific pitch, a tracker octave below).
 const PADS: [[(u8, u8); 3]; 4] = [
     [(G, 3), (AS, 3), (D, 4)],
     [(DS, 3), (G, 3), (AS, 3)],
@@ -101,9 +87,7 @@ const PADS: [[(u8, u8); 3]; 4] = [
 #[derive(Clone, Copy, PartialEq)]
 enum Drums {
     None,
-    /// hats and rims only
     Hats,
-    /// the kick on the downbeats and the snare on three, no hats
     Half,
     Full,
 }
@@ -111,20 +95,13 @@ enum Drums {
 #[derive(Clone, Copy)]
 struct Parts {
     drums: Drums,
-    /// a snare roll over the last two bars
     roll: bool,
-    /// the wobble riff (None: no wobble)
     riff: Option<&'static [RiffBar; 4]>,
-    /// the sub on the riff's notes, or held on the chord roots
     sub: bool,
     pad: bool,
-    /// siren calls at the ends of bars 2 and 4
     siren: bool,
-    /// dub chord stabs into the echo
     stabs: bool,
-    /// the laser sweep over the pattern
     laser: bool,
-    /// the last pattern: one hit, then everything rings out
     end: bool,
 }
 
@@ -140,7 +117,6 @@ const NONE: Parts = Parts {
     end: false,
 };
 
-/// A note with a note-off at its end, unless something already sits there.
 fn note(p: &mut Pattern, row: usize, ch: usize, len: usize, (note, inst, vol): (u8, u8, u8)) {
     put(p, row, ch, note, inst, vol);
     let end = row + len;
@@ -156,7 +132,6 @@ fn pattern(x: Parts) -> Pattern {
     for bar in 0..bars {
         let at = bar * BAR;
         let rolling = x.roll && bar >= 2;
-        // drums
         if matches!(x.drums, Drums::Half | Drums::Full) {
             put(&mut p, at, CH_KICK, c5, KICK, 62);
             if !rolling {
@@ -164,7 +139,6 @@ fn pattern(x: Parts) -> Pattern {
             }
         }
         if x.drums == Drums::Full {
-            // the kick's syncopations, different in the second and fourth bars
             let extra: &[usize] = if bar % 2 == 0 { &[10] } else { &[6, 11] };
             for &r in extra {
                 put(&mut p, at + r, CH_KICK, c5, KICK, 52);
@@ -192,7 +166,6 @@ fn pattern(x: Parts) -> Pattern {
             }
         }
         if rolling {
-            // eighths, then sixteenths, then 32nds over the last bar, rising
             let step = if bar == 2 { 2 } else { 1 };
             for r in (0..BAR).step_by(step) {
                 let vol = (30 + (bar - 2) * 14 + r) as u8;
@@ -202,7 +175,6 @@ fn pattern(x: Parts) -> Pattern {
                 }
             }
         }
-        // the wobble riff and the sub under it
         if let Some(riff) = x.riff {
             for &(r, len, pc, oct, w) in riff[bar] {
                 note(&mut p, at + r, CH_WOBBLE, len, (n(pc, oct + 1), w, 52));
@@ -211,7 +183,6 @@ fn pattern(x: Parts) -> Pattern {
                 }
             }
         } else if x.sub {
-            // held on the pad's roots, an octave below
             let (pc, _) = PADS[bar][0];
             put(&mut p, at, CH_SUB, n(pc, 2), SUB, 30);
         }
@@ -293,11 +264,9 @@ pub fn demo_song() -> Song {
         s.instruments[i as usize - 1].delay_send = d;
         s.instruments[i as usize - 1].reverb_send = r;
     }
-    // the kick ducks the bass and the pad
     for (i, duck) in [(W4, 0.3), (W8, 0.3), (W8T, 0.3), (SUB, 0.35), (PAD, 0.3)] {
         s.instruments[i as usize - 1].duck = duck;
     }
-    // a dotted-eighth dub echo and a dark room
     s.fx = crate::engine::fx::FxSettings {
         delay_rows: 3.0,
         delay_feedback: 0.55,
@@ -309,7 +278,6 @@ pub fn demo_song() -> Song {
         duck_source: KICK,
         duck_release: 0.2,
     };
-    // only the hats and rims shuffle
     s.swing = 0.57;
     for (ch, cs) in s.channel_settings.iter_mut().enumerate() {
         cs.swing = if ch == CH_HAT || ch == CH_RIM {
@@ -456,7 +424,7 @@ pub fn demo_song() -> Song {
             roll: true,
             ..drop_b
         },
-        // outro: the riff goes, the beat thins, the pad and siren are left
+        // outro
         Parts {
             riff: None,
             pad: true,

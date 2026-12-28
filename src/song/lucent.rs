@@ -1,20 +1,9 @@
-//! "Lucent": late-90s uplifting trance at 138 BPM, on the Trance presets with the JP-8000
-//! Style supersaws. An eight-bar anthem melody over Am – F – C – G, first heard slowly on a
-//! piano in the breakdown, then at full speed on the supersaw lead at the drop; the last
-//! drop lifts a whole tone to B minor.
-//!
-//! Arrangement (64-row patterns of four bars): intro (drums build up) · the arp section
-//! (offbeat bass, pluck arpeggio, trance gate) · downlifter into the breakdown (strings, the
-//! melody at half speed on piano) · snare-roll build with the riser · anthem drop (crash,
-//! supersaw lead and pad) · short breakdown · second build · key-change drop · outro.
-//!
-//! Straight sixteenths, no swing. The kick ducks the bass, pads and strings: the pump.
+//! "Lucent": late-90s uplifting trance, 138 BPM, A minor then B minor.
 
 use super::demo::{n, put, put_fx, release_idle_channels};
 use super::*;
 use crate::instrument::{classic, classic2, trance};
 
-// instruments (1-based)
 const KICK: u8 = 1;
 const CLAP: u8 = 2;
 const SNARE: u8 = 3;
@@ -59,8 +48,6 @@ const G: u8 = 7;
 const A: u8 = 9;
 const B: u8 = 11;
 
-/// A bar's chord: the bass's root, a three-note voicing for the pads and four notes for the
-/// arpeggio.
 #[derive(Clone, Copy)]
 struct Chord {
     root: u8,
@@ -89,13 +76,11 @@ const GM: Chord = Chord {
     arp: [(G, 4), (B, 4), (D, 5), (G, 5)],
 };
 
-/// Am – F – C – G, twice: one chord a bar under the eight-bar melody.
 const PROG: [Chord; 8] = [AM, FM, CM, GM, AM, FM, CM, GM];
 
 /// (row, length in rows, pitch class, octave)
 type Bar = &'static [(usize, usize, u8, u8)];
 
-/// The anthem: eight bars, climbing in the first four, answering in the next four.
 const MELODY: [Bar; 8] = [
     &[
         (0, 3, A, 5),
@@ -141,7 +126,6 @@ const MELODY: [Bar; 8] = [
     &[(0, 6, D, 6), (6, 10, B, 5)],
 ];
 
-/// The arpeggio's order through the chord's four notes, one per sixteenth.
 const ARP: [usize; 8] = [0, 1, 2, 1, 3, 1, 2, 1];
 
 #[derive(Clone, Copy)]
@@ -154,25 +138,16 @@ struct Parts {
     pluck: bool,
     gate: bool,
     strings: bool,
-    /// the supersaw pad
     pad: bool,
     lead: bool,
-    /// the lead an octave up as well
     lead2: bool,
-    /// the breakdown: the melody at half speed on piano, two bars per chord;
-    /// which quarter of the melody this pattern plays (two melody bars)
     slow: Option<usize>,
-    /// snare roll: 0 none, 1 quarters then eighths, 2 sixteenths then thirty-seconds
     roll: u8,
     riser: bool,
     downlifter: bool,
-    /// a crash on the first beat
     crash: bool,
-    /// which half of the eight-bar melody: bars 0–3 or 4–7
     half: usize,
-    /// semitones up: 2 for the key-change drop
     shift: u8,
-    /// the last pattern: the music stops after two bars, the tonic rings out
     end: bool,
 }
 
@@ -198,8 +173,6 @@ const NONE: Parts = Parts {
     end: false,
 };
 
-/// Lay a melody bar on a channel, `stretch` times as long, with a note-off at each note's end
-/// unless another note follows straight on.
 fn melody(p: &mut Pattern, at: usize, (ch, inst, vol): (usize, u8, u8), bar: Bar, k: (u8, usize)) {
     let (shift, stretch) = k;
     for &(row, len, pc, oct) in bar {
@@ -259,7 +232,7 @@ fn pattern(x: Parts) -> Pattern {
             }
         }
         if x.bass {
-            // the rolling offbeat: between the kicks, the last one an octave up
+            // the rolling offbeat
             for beat in 0..4 {
                 let oct = if beat == 3 && bar % 2 == 1 { 4 } else { 3 };
                 let r = at + beat * 4 + 2;
@@ -314,7 +287,6 @@ fn pattern(x: Parts) -> Pattern {
                     let k = at + r;
                     put(&mut p, k, CH_SNARE, c5, SNARE, 36 + (k * 26 / ROWS) as u8);
                     if bar == 3 {
-                        // thirty-seconds in the last bar
                         put_fx(&mut p, k, CH_SNARE, b'Q', 0x03);
                     }
                 }
@@ -333,7 +305,6 @@ fn pattern(x: Parts) -> Pattern {
         put(&mut p, 0, CH_CRASH, c5, CRASH, 50);
     }
     if x.end {
-        // one more kick and crash, the tonic chord left to ring out in the echoes
         let at = 2 * BAR;
         put(&mut p, at, CH_KICK, c5, KICK, 60);
         put(&mut p, at, CH_CRASH, c5, CRASH, 50);
@@ -417,7 +388,6 @@ pub fn demo_song() -> Song {
         s.instruments[i as usize - 1].delay_send = d;
         s.instruments[i as usize - 1].reverb_send = r;
     }
-    // the pump: the kick ducks everything that holds
     for (i, duck) in [
         (BASS, 0.6),
         (SAW_PAD, 0.5),
@@ -427,7 +397,6 @@ pub fn demo_song() -> Song {
     ] {
         s.instruments[i as usize - 1].duck = duck;
     }
-    // a dotted-eighth echo and a big hall
     s.fx = crate::engine::fx::FxSettings {
         delay_rows: 3.0,
         delay_feedback: 0.45,
@@ -486,7 +455,7 @@ pub fn demo_song() -> Song {
     };
 
     s.patterns = vec![
-        // intro: the drums build up
+        // intro
         Parts { kick: true, ..NONE },
         Parts {
             kick: true,
@@ -509,7 +478,7 @@ pub fn demo_song() -> Song {
             half: 1,
             ..drums
         },
-        // the arp section: pluck and trance gate over the bass
+        // the arp section
         Parts {
             crash: true,
             ..arp(0)
@@ -526,7 +495,7 @@ pub fn demo_song() -> Song {
             roll: 1,
             ..arp(1)
         },
-        // breakdown: strings and the melody at half speed on piano
+        // breakdown
         Parts {
             downlifter: true,
             ..slow(0)
@@ -540,7 +509,7 @@ pub fn demo_song() -> Song {
             gate: true,
             ..slow(3)
         },
-        // build: the gate and arp return, the snare rolls, the riser climbs
+        // build
         Parts {
             gate: true,
             pluck: true,
@@ -581,7 +550,7 @@ pub fn demo_song() -> Song {
             gate: true,
             ..drop(1, 0)
         },
-        // short breakdown: the lead alone over strings
+        // short breakdown
         Parts {
             downlifter: true,
             strings: true,
@@ -612,7 +581,7 @@ pub fn demo_song() -> Song {
             half: 1,
             ..NONE
         },
-        // the key change: a whole tone up
+        // the key change
         Parts {
             crash: true,
             lead2: true,
@@ -643,7 +612,7 @@ pub fn demo_song() -> Song {
             strings: true,
             ..drop(1, 2)
         },
-        // outro: back down to the drums, in B minor
+        // outro
         Parts { shift: 2, ..arp(0) },
         Parts { shift: 2, ..arp(1) },
         drums,

@@ -1,20 +1,9 @@
-//! "Tidal Lock": late-90s liquid drum & bass at 174 BPM, on the Drum & Bass presets with the
-//! Wavestation and D-50 Style pads and bells. A rolling two-step break with ghost notes, a
-//! clean sub and a slowly moving Reese under a Dm9 – B♭maj9 vamp, a bell motif and crystal
-//! arpeggios on top, rain in the background, and a section of jungle edits in the middle.
-//!
-//! Arrangement (64-row patterns of four bars, about 5.5 s each): intro (rain, pads, bells) ·
-//! the break enters muffled and opens up · drop · jungle edits (the break chopped with Qxx rolls and SDx
-//! delays) · breakdown (Gm9 – B♭maj9 – Dm9 – A7, no drums) · second drop with the ride ·
-//! outro.
-//!
-//! The kick ducks the pads and the sub a little, so the break stays in front.
+//! "Tidal Lock": liquid drum & bass, 174 BPM, D minor.
 
 use super::demo::{n, put, put_fx, release_idle_channels};
 use super::*;
 use crate::instrument::{classic2, dnb, factory};
 
-// instruments (1-based)
 const KICK: u8 = 1;
 const SNARE: u8 = 2;
 const HAT: u8 = 3;
@@ -53,8 +42,6 @@ const G: u8 = 7;
 const A: u8 = 9;
 const BB: u8 = 10;
 
-/// A chord: the bass root (octave 3 for the sub), a low open voicing for the atmosphere pad
-/// and a four-note rootless voicing for the vector pad.
 #[derive(Clone, Copy)]
 struct Chord {
     root: (u8, u8),
@@ -88,15 +75,12 @@ const A7B9: Chord = Chord {
     pad: [(CS, 4), (E, 4), (G, 4), (BB, 4)],
 };
 
-/// The vamp, a chord every two bars.
 const VAMP: [Chord; 4] = [DM9, DM9, BBMAJ9, BBMAJ9];
-/// The breakdown, two patterns of four bars.
 const TURN: [[Chord; 4]; 2] = [[GM9, GM9, BBMAJ9, BBMAJ9], [DM9, DM9, A7SUS, A7B9]];
 
 /// (row, length in rows, pitch class, octave)
 type Notes = &'static [(usize, usize, u8, u8)];
 
-/// The bell motif over the vamp: four bars that rise and fall back.
 const MOTIF: [Notes; 4] = [
     &[(0, 4, A, 5), (4, 4, E, 6), (8, 8, D, 6)],
     &[(2, 2, C, 6), (4, 4, A, 5), (10, 6, E, 5)],
@@ -104,19 +88,14 @@ const MOTIF: [Notes; 4] = [
     &[(2, 2, G, 5), (4, 4, F, 5), (10, 6, D, 5)],
 ];
 
-/// Crystal arpeggio: rows and which note of the pad voicing (an octave up).
 const ARP: [(usize, usize); 6] = [(0, 0), (3, 1), (6, 2), (8, 3), (11, 2), (14, 1)];
 
-/// A break hit: row, drum (0 kick, 1 snare, 2 ghost snare, 3 hat), volume, and an effect.
 #[derive(Clone, Copy)]
 enum Fx {
     None,
     /// Qxx: retrigger every x ticks
     Roll(u8),
-    /// SDx: delay the hit x ticks
     Late(u8),
-    /// a sixteenth-note triplet over this row and the next: hits every 4 ticks (Q04 on this
-    /// row, and the third hit on the next row, delayed by SD2)
     Triplet,
 }
 type Hits = &'static [(usize, u8, u8, Fx)];
@@ -125,7 +104,6 @@ const K: u8 = 0;
 const S: u8 = 1;
 const GH: u8 = 2;
 
-/// The rolling two-step, two bars.
 const BREAK: [Hits; 2] = [
     &[
         (0, K, 60, Fx::None),
@@ -149,7 +127,6 @@ const BREAK: [Hits; 2] = [
     ],
 ];
 
-/// Jungle edits, four bars: the break cut up, stuttered and pushed.
 const EDITS: [Hits; 4] = [
     &[
         (0, K, 60, Fx::None),
@@ -194,9 +171,7 @@ const EDITS: [Hits; 4] = [
 #[derive(Clone, Copy, PartialEq)]
 enum Beat {
     None,
-    /// the rolling break
     Roll,
-    /// the jungle edits
     Edits,
 }
 
@@ -207,23 +182,16 @@ struct Parts {
     ride: bool,
     sub: bool,
     reese: bool,
-    /// Reese filter, Zxx at the start and end of the pattern
     reese_z: (u8, u8),
     atmos: bool,
     pad: bool,
     bells: bool,
     crystal: bool,
     rain: bool,
-    /// breakdown chords: which of the two turnaround patterns
     turn: Option<usize>,
-    /// jungle edits over the last bar
     fill: bool,
-    /// a snare roll over the last bar, into the drop
     roll: bool,
-    /// the break heard through a closing filter: Zxx on the drums at the start and end of the
-    /// pattern (the ride stays clear above it)
     muffle: Option<(u8, u8)>,
-    /// the last pattern: the Dm9 rings out after one bar
     end: bool,
 }
 
@@ -246,7 +214,6 @@ const NONE: Parts = Parts {
     end: false,
 };
 
-/// A note with a note-off at its end, unless something already sits there.
 fn note(p: &mut Pattern, row: usize, ch: usize, len: usize, (note, inst, vol): (u8, u8, u8)) {
     put(p, row, ch, note, inst, vol);
     let end = row + len;
@@ -289,7 +256,6 @@ fn pattern(x: Parts) -> Pattern {
         let at = bar * BAR;
         let chord = chords[bar];
         let last = bar == 3;
-        // a new chord every two bars, or every bar when it changes
         let fresh = bar == 0 || chords[bar - 1].pad != chord.pad;
         match x.beat {
             _ if x.fill && last => hits(&mut p, at, EDITS[3]),
@@ -324,7 +290,6 @@ fn pattern(x: Parts) -> Pattern {
             }
         }
         if x.sub {
-            // long notes with the kick, sliding into the next
             let (pc, oct) = chord.root;
             let (first, second) = if bar % 2 == 0 { (10, 6) } else { (7, 9) };
             put(&mut p, at, CH_SUB, n(pc, oct), SUB, 56);
@@ -346,14 +311,12 @@ fn pattern(x: Parts) -> Pattern {
         }
         if x.pad && fresh {
             for (i, (pc, oct)) in chord.pad.iter().enumerate() {
-                // behind the beat, the top voice softest
                 let vol = if i == 3 { 18 } else { 22 };
                 put(&mut p, at, CH_PAD + i, n(*pc, *oct), PAD, vol);
             }
         }
         if x.bells {
             match x.turn {
-                // over the breakdown, the top of each chord as it arrives
                 Some(_) if fresh => {
                     let (pc, oct) = chord.pad[3];
                     note(&mut p, at, CH_BELL, 24, (n(pc, oct + 1), BELL, 40));
@@ -375,7 +338,6 @@ fn pattern(x: Parts) -> Pattern {
         }
     }
     if x.reese {
-        // the Reese opens and closes slowly, one step a beat
         let (z0, z1) = (x.reese_z.0 as i32, x.reese_z.1 as i32);
         for beat in 0..bars * 4 {
             let z = z0 + (z1 - z0) * beat as i32 / (bars * 4 - 1).max(1) as i32;
@@ -404,7 +366,7 @@ fn pattern(x: Parts) -> Pattern {
         put(&mut p, 0, CH_RAIN, c5, RAIN, 40);
     }
     if x.end {
-        // the last chord: Dm9 left to ring, with the bell on top
+        // the last chord
         let at = BAR;
         put(&mut p, at, CH_KICK, c5, KICK, 56);
         put(&mut p, at, CH_SUB, n(D, 3), SUB, 54);
@@ -480,7 +442,6 @@ pub fn demo_song() -> Song {
         s.instruments[i as usize - 1].delay_send = d;
         s.instruments[i as usize - 1].reverb_send = r;
     }
-    // a dotted-eighth echo and a long, dark hall
     s.fx = crate::engine::fx::FxSettings {
         delay_rows: 3.0,
         delay_feedback: 0.5,
@@ -492,7 +453,6 @@ pub fn demo_song() -> Song {
         duck_source: KICK,
         duck_release: 0.12,
     };
-    // the kick cuts a little room in the pads and the sub
     for (i, duck) in [(PAD, 0.3), (ATMOS, 0.25), (SUB, 0.25)] {
         s.instruments[i as usize - 1].duck = duck;
     }
@@ -536,7 +496,7 @@ pub fn demo_song() -> Song {
     };
 
     s.patterns = vec![
-        // intro: rain and the atmosphere, then the pads and the bells
+        // intro
         Parts {
             atmos: true,
             rain: true,
@@ -552,7 +512,6 @@ pub fn demo_song() -> Song {
             ride: true,
             ..space
         },
-        // the break enters muffled, as from the next room, and opens up with the Reese
         Parts {
             beat: Beat::Roll,
             muffle: Some((0x08, 0x24)),
@@ -599,7 +558,7 @@ pub fn demo_song() -> Song {
             fill: true,
             ..drop
         },
-        // jungle edits: the break chopped up, the Reese opening
+        // jungle edits
         Parts {
             beat: Beat::Edits,
             reese_z: (0x30, 0x40),
@@ -634,7 +593,7 @@ pub fn demo_song() -> Song {
             reese_z: (0x48, 0x30),
             ..drop
         },
-        // breakdown: no drums, the chords turn
+        // breakdown
         turn(0),
         turn(1),
         turn(0),
@@ -648,7 +607,6 @@ pub fn demo_song() -> Song {
             roll: true,
             ..turn(1)
         },
-        // second drop, with the ride and the bells
         Parts {
             ride: true,
             bells: true,
@@ -725,7 +683,7 @@ pub fn demo_song() -> Song {
             fill: true,
             ..drop
         },
-        // outro: the bass leaves, then the break, back into the rain
+        // outro
         Parts {
             ride: true,
             bells: true,

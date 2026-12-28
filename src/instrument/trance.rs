@@ -1,8 +1,4 @@
-//! Trance presets, after late-90s uplifting trance at 136–140 BPM: a punchy kick with a long
-//! low tail, a bright clap, a snare made for Qxx rolls, offbeat open hats, a crash for the
-//! drops, a rolling offbeat bass to duck under the kick, a trance-gate pad chopped on the beat
-//! grid, the arp pluck, a breakdown string pad, and a riser and a downlifter to frame
-//! sections. Pair with the JP-8000 Style supersaws for the anthem lead.
+//! Trance presets: late-90s uplifting trance.
 
 use super::drum::{Drum, DrumMode, mode};
 use super::factory::{ana, base};
@@ -18,7 +14,6 @@ fn kit(name: &str, volume: f32, d: Drum) -> Instrument {
 
 const OFF: DrumMode = mode(1.0, 0.0, 0.1);
 
-/// Punchy, with a firm beater and a long, low tail.
 pub fn kick() -> Instrument {
     kit(
         "Trance Kick",
@@ -39,7 +34,6 @@ pub fn kick() -> Instrument {
     )
 }
 
-/// Bright and tight, for beats two and four.
 pub fn clap() -> Instrument {
     kit(
         "Trance Clap",
@@ -59,7 +53,6 @@ pub fn clap() -> Instrument {
     )
 }
 
-/// Short and crisp, made for rolls: Qxx retriggers it, rising volume builds the tension.
 pub fn snare() -> Instrument {
     kit(
         "Trance Snare",
@@ -101,7 +94,6 @@ pub fn hat() -> Instrument {
     )
 }
 
-/// The offbeat open hat that drives the groove.
 pub fn open_hat() -> Instrument {
     kit(
         "Trance Open Hat",
@@ -124,7 +116,6 @@ pub fn open_hat() -> Instrument {
     )
 }
 
-/// A long, washy crash to mark the drop.
 pub fn crash() -> Instrument {
     kit(
         "Trance Crash",
@@ -146,8 +137,6 @@ pub fn crash() -> Instrument {
     )
 }
 
-/// Short saw and sub through a low-pass: play it on the offbeat eighths, between the kicks,
-/// and let the kick duck it.
 pub fn bass() -> Instrument {
     Instrument {
         nna: Nna::Cut,
@@ -171,7 +160,6 @@ pub fn bass() -> Instrument {
     }
 }
 
-/// A soft saw pad chopped into sixteenths by a square LFO on the beat grid: hold a chord.
 pub fn gate_pad() -> Instrument {
     ana(
         "Trance Gate",
@@ -198,7 +186,6 @@ pub fn gate_pad() -> Instrument {
     )
 }
 
-/// Warm, slow strings for the breakdown, under the melody.
 pub fn strings() -> Instrument {
     ana(
         "Trance Strings",
@@ -223,8 +210,6 @@ pub fn strings() -> Instrument {
     )
 }
 
-/// White noise swelling and rising over four bars (at 138 BPM): start it four bars before a
-/// drop.
 pub fn riser() -> Instrument {
     Instrument {
         nna: Nna::Cut,
@@ -246,7 +231,6 @@ pub fn riser() -> Instrument {
     }
 }
 
-/// Noise falling over two bars, to open a breakdown.
 pub fn downlifter() -> Instrument {
     Instrument {
         nna: Nna::Cut,

@@ -1,7 +1,4 @@
-//! Trap presets, after mid-2010s melodic trap at 130–150 BPM half-time: a short kick, the long
-//! 808 that glides between notes, a clap and a snap for beat three, a tight hat for rolls and
-//! an open hat, a glassy bell for the hook, lo-fi keys through the bitcrusher and a soft night
-//! pad. The Dark Pad and the M1 House Piano the keys are made from are listed here too.
+//! Trap presets.
 
 use super::drum::{Drum, DrumMode, mode};
 use super::factory::{ana, base, dx, op};
@@ -17,7 +14,6 @@ fn kit(name: &str, volume: f32, d: Drum) -> Instrument {
 
 const OFF: DrumMode = mode(1.0, 0.0, 0.1);
 
-/// Short and punchy, all click and chest: the 808 carries the low end.
 pub fn kick() -> Instrument {
     kit(
         "Trap Kick",
@@ -38,9 +34,6 @@ pub fn kick() -> Instrument {
     )
 }
 
-/// The long 808: a sine with a thump at the start, driven so it is heard on small speakers,
-/// holding for as long as the note. Notes that follow on glide into each other without a new
-/// thump; play the next note before the last one ends.
 pub fn bass_808() -> Instrument {
     Instrument {
         glide: 0.09,
@@ -62,7 +55,6 @@ pub fn bass_808() -> Instrument {
     }
 }
 
-/// A wide, dry clap: three quick bursts of noise and a short tail.
 pub fn clap() -> Instrument {
     kit(
         "Trap Clap",
@@ -82,7 +74,6 @@ pub fn clap() -> Instrument {
     )
 }
 
-/// A finger snap: a bright, very short crack.
 pub fn snap() -> Instrument {
     kit(
         "Trap Snap",
@@ -103,7 +94,6 @@ pub fn snap() -> Instrument {
     )
 }
 
-/// A tight, bright hat, short enough for 32nd and triplet rolls.
 pub fn hat() -> Instrument {
     kit(
         "Trap Hat",
@@ -148,7 +138,6 @@ pub fn open_hat() -> Instrument {
     )
 }
 
-/// A glassy bell for the hook: clear on top, a short shimmering tail.
 pub fn bell() -> Instrument {
     dx(
         "Trap Bell",
@@ -166,8 +155,6 @@ pub fn bell() -> Instrument {
     )
 }
 
-/// The M1 house piano, darkened and crushed to eight bits at a low rate: keys from a worn
-/// sample.
 pub fn crushed_keys() -> Instrument {
     let mut i = super::classic2::m1_house_piano();
     i.name = "Crushed Keys".into();
@@ -177,7 +164,6 @@ pub fn crushed_keys() -> Instrument {
     i
 }
 
-/// A soft, airy pad to sit under the keys: filtered saws, slow in and out.
 pub fn night_pad() -> Instrument {
     ana(
         "Night Pad",

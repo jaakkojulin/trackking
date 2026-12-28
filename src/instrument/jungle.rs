@@ -1,8 +1,4 @@
-//! Jungle presets, after 1994 jungle at 160–170 BPM: the hits of a classic funk break, roomy and
-//! a little dirty, made to be chopped and re-sequenced (the snare is tuned by the note: play it
-//! higher for the pitched-up chops), a reggae skank, a ragga horn stab, a dub siren and a
-//! reverse cymbal. The deep, melodic dub bass is the Liquid Sub; the dark pad is the
-//! Atmosphere Pad (both listed here too).
+//! Jungle presets: 1994 jungle.
 
 use super::drum::{Drum, DrumMode, mode};
 use super::factory::{ana, base};
@@ -18,7 +14,6 @@ fn kit(name: &str, volume: f32, d: Drum) -> Instrument {
 
 const OFF: DrumMode = mode(1.0, 0.0, 0.1);
 
-/// Boomy and roomy, a soft beater: a funk drummer's kick, not a drum machine's.
 pub fn kick() -> Instrument {
     kit(
         "Break Kick",
@@ -44,8 +39,6 @@ pub fn kick() -> Instrument {
     )
 }
 
-/// Bright and ringing, with a loose rattle: C-5 is the break's own pitch, higher notes the
-/// sped-up chops.
 pub fn snare() -> Instrument {
     kit(
         "Break Snare",
@@ -72,7 +65,6 @@ pub fn snare() -> Instrument {
     )
 }
 
-/// A loose, slightly trashy hat.
 pub fn hat() -> Instrument {
     kit(
         "Break Hat",
@@ -95,7 +87,6 @@ pub fn hat() -> Instrument {
     )
 }
 
-/// A washy ride with a dull bell, played on the eighths.
 pub fn ride() -> Instrument {
     kit(
         "Break Ride",
@@ -119,7 +110,6 @@ pub fn ride() -> Instrument {
     )
 }
 
-/// The reggae offbeat chop: a short, hollow chord, bright and thin.
 pub fn skank() -> Instrument {
     Instrument {
         nna: Nna::Cut,
@@ -144,7 +134,6 @@ pub fn skank() -> Instrument {
     }
 }
 
-/// A short, brassy horn hit, for one-shots into the echo.
 pub fn ragga_stab() -> Instrument {
     Instrument {
         nna: Nna::Cut,
@@ -171,7 +160,6 @@ pub fn ragga_stab() -> Instrument {
     }
 }
 
-/// The dub siren: a square wave whooping up a fifth, three times a second. Hold it.
 pub fn siren() -> Instrument {
     ana(
         "Dub Siren",
@@ -192,7 +180,6 @@ pub fn siren() -> Instrument {
     )
 }
 
-/// A cymbal played backwards: it swells over a bar (at 165 BPM); a note-off stops it dead.
 pub fn reverse_cymbal() -> Instrument {
     Instrument {
         nna: Nna::Cut,

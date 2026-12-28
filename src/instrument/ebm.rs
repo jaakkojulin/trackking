@@ -1,8 +1,4 @@
-//! EBM & Industrial presets, after late-80s Belgian and German body music at 118–126 BPM: a
-//! stomping kick, a hard snare and hats run through the bitcrusher, an anvil and a noise burst
-//! for the metal, a barked formant voice (Zxx picks the vowel), a steel stab for the chords, a
-//! low drone and the hiss of a machine hall. The sequencer bass and the screaming lead are the
-//! MS-20 Style ones (listed here too).
+//! EBM & Industrial presets.
 
 use super::drum::{Drum, DrumMode, mode};
 use super::factory::{ana, base};
@@ -16,7 +12,6 @@ fn kit(name: &str, volume: f32, d: Drum) -> Instrument {
     }
 }
 
-/// The bitcrusher on, at `bits` and `rate` Hz.
 fn crushed(bits: u8, rate: f32, i: Instrument) -> Instrument {
     Instrument {
         crush_bits: bits,
@@ -27,7 +22,6 @@ fn crushed(bits: u8, rate: f32, i: Instrument) -> Instrument {
 
 const OFF: DrumMode = mode(1.0, 0.0, 0.1);
 
-/// Short, hard and dry: a kick that stomps rather than booms.
 pub fn kick() -> Instrument {
     kit(
         "EBM Kick",
@@ -48,7 +42,6 @@ pub fn kick() -> Instrument {
     )
 }
 
-/// A hard, metallic crack, crushed to twelve bits.
 pub fn snare() -> Instrument {
     crushed(
         12,
@@ -77,7 +70,6 @@ pub fn snare() -> Instrument {
     )
 }
 
-/// A tight, crushed tick.
 pub fn hat() -> Instrument {
     crushed(
         10,
@@ -104,7 +96,6 @@ pub fn hat() -> Instrument {
     )
 }
 
-/// Struck steel: inharmonic partials that ring, tuned by the note.
 pub fn anvil() -> Instrument {
     crushed(
         10,
@@ -138,7 +129,6 @@ pub fn anvil() -> Instrument {
     )
 }
 
-/// A blast of white noise, crushed hard: for the stops and the gaps.
 pub fn noise_burst() -> Instrument {
     crushed(
         6,
@@ -161,8 +151,6 @@ pub fn noise_burst() -> Instrument {
     )
 }
 
-/// A barked syllable: a short, driven buzz through the formant filter, falling in pitch. Zxx
-/// picks the vowel: Z40 "A", Z50 "E", Z60 "I", Z70 "O", Z80 "U".
 pub fn barked_voice() -> Instrument {
     Instrument {
         nna: Nna::Cut,
@@ -188,7 +176,6 @@ pub fn barked_voice() -> Instrument {
     }
 }
 
-/// A hard brass-like stab for the chords: two saws a fifth apart through a snapping filter.
 pub fn steel_stab() -> Instrument {
     Instrument {
         nna: Nna::Cut,
@@ -212,8 +199,6 @@ pub fn steel_stab() -> Instrument {
     }
 }
 
-/// Dark and low, the two oscillators ring-modulated against each other: the hum under the
-/// floor.
 pub fn drone() -> Instrument {
     ana(
         "Industrial Drone",
@@ -235,8 +220,6 @@ pub fn drone() -> Instrument {
     )
 }
 
-/// The machine hall: noise through a resonant band-pass that jumps to a new place every
-/// sixteenth, on the beat grid.
 pub fn machine_hiss() -> Instrument {
     ana(
         "Machine Hiss",

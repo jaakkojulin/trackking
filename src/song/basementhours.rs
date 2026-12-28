@@ -1,23 +1,9 @@
-//! "Basement Hours": deep house at 124 BPM in the style of the late-80s records, on the House
-//! presets with an M1-style piano and a TB-303-style acid line as guests. Four to the floor
-//! under swung hats, shaker and congas, a warm syncopated bass, minor-ninth chords stabbed on
-//! a mellow electric piano on the offbeats, a string pad that breathes with
-//! the kick, and a small two-bar piano hook.
-//!
-//! Arrangement (64-row patterns of four bars, F minor, Fm9 – E♭maj9 – D♭maj9 – Cm9, the
-//! eighth bar turning on C7♭9): intro (drums build up) · the groove (bass and piano stabs) ·
-//! the groove with strings · breakdown (held chords, the acid line creeping in) · build ·
-//! main section (piano hook and acid) · outro, stripped back to the drums.
-//!
-//! Feel: song swing 56% on sixteenths, shared by every part; the piano stabs on the eighth
-//! offbeats, which swing leaves in place.
-//! The kick ducks the strings, piano and bass a little.
+//! "Basement Hours": late-80s deep house, 124 BPM, F minor.
 
 use super::demo::{n, put, put_fx, release_idle_channels};
 use super::*;
 use crate::instrument::{classic2, house};
 
-// instruments (1-based)
 const KICK: u8 = 1;
 const CLAP: u8 = 2;
 const RIM: u8 = 3;
@@ -58,8 +44,6 @@ const G: u8 = 7;
 const AB: u8 = 8;
 const BB: u8 = 10;
 
-/// A bar's harmony: the bass's root and fifth, and a four-note rootless voicing for the
-/// electric piano (the strings take its lower three notes).
 #[derive(Clone, Copy)]
 struct Chord {
     root: u8,
@@ -67,7 +51,6 @@ struct Chord {
     voicing: [(u8, u8); 4],
 }
 
-/// Fm9 – E♭maj9 – D♭maj9 – Cm9 · Fm9 – E♭maj9 – D♭maj9 – C7♭9
 const PROG: [Chord; 8] = [
     Chord {
         root: F,
@@ -114,7 +97,6 @@ const PROG: [Chord; 8] = [
 /// (row, length in rows, pitch class, octave)
 type Notes = &'static [(usize, usize, u8, u8)];
 
-/// The hook: two bars that answer each other, returning every two bars.
 const HOOK: [Notes; 2] = [
     &[
         (0, 2, AB, 5),
@@ -126,7 +108,6 @@ const HOOK: [Notes; 2] = [
     &[(2, 2, G, 5), (5, 3, BB, 5), (10, 2, AB, 5), (13, 3, F, 5)],
 ];
 
-/// The acid line, two bars of sixteenths: (row, pitch class, octave, slides into the next).
 const ACID_LINE: [&[(usize, u8, u8, bool)]; 2] = [
     &[
         (0, F, 3, false),
@@ -168,22 +149,15 @@ struct Parts {
     conga: bool,
     rim: bool,
     bass: bool,
-    /// electric piano stabs
     stabs: bool,
-    /// electric piano holding each chord (breakdown)
     held: bool,
     pad: bool,
     hook: bool,
-    /// the hook an octave lower as well
     hook_low: bool,
     acid: bool,
-    /// acid filter, Zxx at the start and end of the pattern (0x40 = as the preset)
     acid_z: (u8, u8),
-    /// which half of the eight-bar progression: bars 0–3 or 4–7
     half: usize,
-    /// a rimshot and conga fill over the last bar
     fill: bool,
-    /// the last pattern: the music stops after two bars, a last chord rings out
     end: bool,
 }
 
@@ -208,7 +182,6 @@ const NONE: Parts = Parts {
     end: false,
 };
 
-/// A note with a note-off at its end, unless something already sits there.
 fn note(p: &mut Pattern, row: usize, ch: usize, len: usize, (note, inst, vol): (u8, u8, u8)) {
     put(p, row, ch, note, inst, vol);
     let end = row + len;
@@ -217,14 +190,11 @@ fn note(p: &mut Pattern, row: usize, ch: usize, len: usize, (note, inst, vol): (
     }
 }
 
-/// Stab rhythms on the eighth offbeats, alternating bar by bar: (row, length, volume).
 const STABS: [&[(usize, usize, u8)]; 2] = [
     &[(2, 2, 44), (6, 2, 40), (10, 2, 42), (14, 2, 38)],
     &[(2, 2, 44), (6, 2, 40), (10, 4, 42)],
 ];
 
-/// The bass: syncopated around the kick. (row, length, which note, volume): 0 = root,
-/// 1 = fifth, 2 = root an octave up.
 const BASS_LINE: [&[(usize, usize, u8, u8)]; 2] = [
     &[
         (0, 2, 0, 50),
@@ -242,7 +212,6 @@ const BASS_LINE: [&[(usize, usize, u8, u8)]; 2] = [
     ],
 ];
 
-/// Congas, two bars: (row, pitch class, octave, volume): G-4 low, C-5 mid, D-5 slap.
 const CONGAS: [&[(usize, u8, u8, u8)]; 2] = [
     &[
         (3, G, 4, 40),
@@ -279,7 +248,6 @@ fn pattern(x: Parts) -> Pattern {
         }
         if x.hats {
             for r in 0..BAR {
-                // the offbeat open hat takes the eighth's own step
                 if x.open_hat && r % 4 == 2 {
                     continue;
                 }
@@ -335,7 +303,6 @@ fn pattern(x: Parts) -> Pattern {
         if x.stabs {
             for &(r, len, vol) in STABS[bar % 2] {
                 for (i, (pc, oct)) in chord.voicing.iter().enumerate() {
-                    // the top note a little softer, the lowest a little firmer
                     let v = vol + [2, 0, 0, 0][i] - [0, 0, 0, 4][i];
                     note(&mut p, at + r, CH_EP + i, len, (n(*pc, *oct), EPIANO, v));
                 }
@@ -391,7 +358,6 @@ fn pattern(x: Parts) -> Pattern {
         }
     }
     if x.acid {
-        // the filter moves smoothly across the pattern, one step a beat
         let (z0, z1) = (x.acid_z.0 as i32, x.acid_z.1 as i32);
         for beat in 0..bars * 4 {
             let r = beat * 4;
@@ -402,7 +368,6 @@ fn pattern(x: Parts) -> Pattern {
         }
     }
     if x.end {
-        // one more kick, and the Fm9 chord left to ring out in the echoes
         let at = 2 * BAR;
         put(&mut p, at, CH_KICK, c5, KICK, 60);
         put(&mut p, at, CH_BASS, n(F, 3), BASS, 50);
@@ -475,7 +440,6 @@ pub fn demo_song() -> Song {
         s.instruments[i as usize - 1].delay_send = d;
         s.instruments[i as usize - 1].reverb_send = r;
     }
-    // the kick breathes through the strings, piano and bass
     for (i, duck) in [(PAD, 0.35), (EPIANO, 0.3), (BASS, 0.25), (PIANO, 0.15)] {
         s.instruments[i as usize - 1].duck = duck;
     }
@@ -490,8 +454,6 @@ pub fn demo_song() -> Song {
         duck_source: KICK,
         duck_release: 0.18,
     };
-    // the groove: a light shuffle on the sixteenths that every part shares; the stabs sit
-    // on the eighths, where swing moves nothing, so the shuffle comes from the percussion
     s.swing = 0.56;
     for (ch, pan) in [
         (CH_RIM, 0.25),
@@ -540,7 +502,7 @@ pub fn demo_song() -> Song {
     };
 
     s.patterns = vec![
-        // intro: the drums arrive one by one
+        // intro
         Parts {
             kick: true,
             hats: true,
@@ -563,7 +525,7 @@ pub fn demo_song() -> Song {
             half: 1,
             ..drums
         },
-        // the groove: bass and piano stabs
+        // the groove
         groove(0),
         groove(1),
         groove(0),
@@ -579,7 +541,7 @@ pub fn demo_song() -> Song {
             fill: true,
             ..strings(1)
         },
-        // breakdown: held chords over the strings, the acid line creeping in
+        // breakdown
         Parts {
             held: true,
             pad: true,
@@ -615,7 +577,7 @@ pub fn demo_song() -> Song {
             half: 1,
             ..NONE
         },
-        // build: the kick returns under the stabs, the acid still opening
+        // build
         Parts {
             kick: true,
             hats: true,
@@ -638,7 +600,7 @@ pub fn demo_song() -> Song {
             half: 1,
             ..NONE
         },
-        // main: the piano hook and the acid line over everything
+        // main
         main(0, (0x40, 0x48)),
         main(1, (0x48, 0x44)),
         main(0, (0x44, 0x50)),
@@ -646,7 +608,6 @@ pub fn demo_song() -> Song {
             fill: true,
             ..main(1, (0x50, 0x40))
         },
-        // the hook in octaves, the acid resting
         Parts {
             hook_low: true,
             acid: false,
@@ -658,7 +619,6 @@ pub fn demo_song() -> Song {
             fill: true,
             ..main(1, (0x40, 0x40))
         },
-        // everything, the acid at its brightest
         Parts {
             hook_low: true,
             ..main(0, (0x48, 0x58))
@@ -668,7 +628,7 @@ pub fn demo_song() -> Song {
             fill: true,
             ..main(1, (0x58, 0x38))
         },
-        // outro: back down to the drums
+        // outro
         groove(0),
         Parts {
             stabs: false,

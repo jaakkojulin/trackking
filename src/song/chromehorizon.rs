@@ -1,19 +1,9 @@
-//! "Chrome Horizon": outrun synthwave at 100 BPM, on the Synthwave presets: the LinnDrum Style
-//! kit with its gated snare and electronic tom fills, the SH-101 Style sub bass pulsing in
-//! eighths with octave jumps, a Juno arpeggio and strings, a gliding Outrun Lead for the
-//! chorus theme, D-50 Style bells and breath pad in the bridge, and the Anthem Guitar for a
-//! solo with bends.
-//!
-//! Arrangement (64-row patterns of four bars, about 9.6 s each, F♯ minor, F♯m – D – A – E):
-//! intro (strings and arp, then bass and kick) · verse · chorus · verse with bells · chorus ·
-//! bridge (Bm – D – E, drums out) · guitar solo over the chorus · breakdown (the theme alone) ·
-//! last chorus, lead and guitar together · outro.
+//! "Chrome Horizon": outrun synthwave, 100 BPM, F♯ minor.
 
 use super::demo::{n, put, put_fx, release_idle_channels};
 use super::*;
 use crate::instrument::{classic, classic2, drum, factory, machines, synthwave};
 
-// instruments (1-based)
 const KICK: u8 = 1;
 const SNARE: u8 = 2;
 const HAT: u8 = 3;
@@ -59,8 +49,6 @@ const GS: u8 = 8;
 const A: u8 = 9;
 const B: u8 = 11;
 
-/// A chord: the bass root (octave 2, jumping to 3), a triad for the strings and four notes
-/// for the arpeggio.
 #[derive(Clone, Copy, PartialEq)]
 struct Chord {
     root: u8,
@@ -100,7 +88,6 @@ const BRIDGE: [Chord; 4] = [BM, DM, EM, EM];
 /// (row, length in rows, pitch class, octave)
 type Bar = &'static [(usize, usize, u8, u8)];
 
-/// The chorus theme, eight bars.
 const THEME: [Bar; 8] = [
     &[(0, 6, CS, 6), (6, 2, B, 5), (8, 4, A, 5), (12, 4, FS, 5)],
     &[(0, 6, A, 5), (6, 2, B, 5), (8, 8, D, 6)],
@@ -112,20 +99,16 @@ const THEME: [Bar; 8] = [
     &[(0, 12, B, 5)],
 ];
 
-/// How a solo note is played.
 #[derive(Clone, Copy, PartialEq)]
 enum Play {
     Plain,
-    /// bent up into the note from the scale note below it
     Bend,
-    /// held, with vibrato
     Vib,
 }
 
 /// (row, length in rows, pitch class, octave, how)
 type SoloBar = &'static [(usize, usize, u8, u8, Play)];
 
-/// The guitar solo, eight bars.
 const SOLO: [SoloBar; 8] = [
     &[
         (0, 2, FS, 5, Play::Plain),
@@ -176,25 +159,18 @@ const SOLO: [SoloBar; 8] = [
 #[derive(Clone, Copy)]
 struct Parts {
     kick: bool,
-    /// snare, hats and tambourine
     beat: bool,
     bass: bool,
     arp: bool,
     strings: bool,
     lead: bool,
-    /// the lead an octave down as well
     lead2: bool,
     guitar: bool,
-    /// a bell on each new chord
     bells: bool,
-    /// the bridge: Bm – D – E, the breath pad and bells over strings
     bridge: bool,
-    /// electronic toms over the last two beats
     fill: bool,
     crash: bool,
-    /// which half of the eight-bar theme and solo
     half: usize,
-    /// the last pattern: the F♯m rings out after one bar
     end: bool,
 }
 
@@ -215,7 +191,6 @@ const NONE: Parts = Parts {
     end: false,
 };
 
-/// A note with a note-off at its end, unless something already sits there.
 fn note(p: &mut Pattern, row: usize, ch: usize, len: usize, (note, inst, vol): (u8, u8, u8)) {
     put(p, row, ch, note, inst, vol);
     let end = row + len;
@@ -224,7 +199,6 @@ fn note(p: &mut Pattern, row: usize, ch: usize, len: usize, (note, inst, vol): (
     }
 }
 
-/// The F♯ minor scale note below a note: a half step under A and D, a whole step elsewhere.
 fn scale_below(note: u8) -> u8 {
     const SCALE: [u8; 7] = [FS, GS, A, B, CS, D, E];
     (1..=2)
@@ -239,7 +213,6 @@ fn solo_bar(p: &mut Pattern, at: usize, bar: SoloBar) {
         let target = n(pc, oct);
         match how {
             Play::Bend => {
-                // from the scale note below, sliding up on the next row
                 note(p, r, CH_GUITAR, len, (scale_below(target), GUITAR, 50));
                 put(p, r + 1, CH_GUITAR, target, 0, VOL_NONE);
                 put_fx(p, r + 1, CH_GUITAR, b'G', 0x18);
@@ -315,7 +288,6 @@ fn pattern(x: Parts) -> Pattern {
             put(&mut p, at + 15, CH_SNARE, c5, SNARE, 50);
         }
         if x.bass {
-            // pulsing eighths, jumping an octave on the offbeats
             for e in 0..8 {
                 let (oct, vol) = if e % 2 == 0 { (2, 54) } else { (3, 46) };
                 note(
@@ -365,7 +337,6 @@ fn pattern(x: Parts) -> Pattern {
         put(&mut p, 0, CH_CRASH, c5, CRASH, 44);
     }
     if x.end {
-        // one more hit, the F♯m left to ring out
         let at = BAR;
         put(&mut p, at, CH_KICK, c5, KICK, 60);
         put(&mut p, at, CH_SNARE, c5, SNARE, 56);
@@ -447,7 +418,6 @@ pub fn demo_song() -> Song {
         s.instruments[i as usize - 1].delay_send = d;
         s.instruments[i as usize - 1].reverb_send = r;
     }
-    // a dotted-eighth echo and a big, bright hall
     s.fx = crate::engine::fx::FxSettings {
         delay_rows: 3.0,
         delay_feedback: 0.45,
@@ -490,7 +460,7 @@ pub fn demo_song() -> Song {
     };
 
     s.patterns = vec![
-        // intro: strings and arp, then the kick
+        // intro
         Parts {
             strings: true,
             arp: true,
@@ -549,7 +519,7 @@ pub fn demo_song() -> Song {
             fill: true,
             ..chorus(1)
         },
-        // bridge: drums out, breath pad and bells, the kick returning
+        // bridge
         Parts {
             bridge: true,
             bells: true,
@@ -566,7 +536,6 @@ pub fn demo_song() -> Song {
             fill: true,
             ..NONE
         },
-        // guitar solo over the chorus
         Parts {
             crash: true,
             guitar: true,
@@ -578,7 +547,7 @@ pub fn demo_song() -> Song {
             fill: true,
             ..verse
         },
-        // breakdown: the theme alone over strings and arp, the toms leading back in
+        // breakdown
         Parts {
             strings: true,
             arp: true,
@@ -586,7 +555,7 @@ pub fn demo_song() -> Song {
             fill: true,
             ..NONE
         },
-        // last chorus: the lead with the guitar, twice
+        // last chorus
         Parts {
             crash: true,
             lead2: true,
@@ -610,7 +579,7 @@ pub fn demo_song() -> Song {
             fill: true,
             ..chorus(1)
         },
-        // outro: the beat thins out to strings and arp
+        // outro
         Parts {
             crash: true,
             bells: true,
@@ -645,7 +614,6 @@ mod tests {
 
     #[test]
     fn bends_start_in_the_scale() {
-        // A from G♯, C♯ from B, D from C♯, E from D, F♯ from E
         for (to, from) in [(A, GS), (CS, B), (D, CS), (E, D), (FS, E)] {
             assert_eq!(
                 scale_below(n(to, 6)),

@@ -1,17 +1,9 @@
-//! "Concrete Bloom": mid-2010s melodic trap at 140 BPM half-time in C minor, on the Trap
-//! presets: a short kick, the long 808 gliding between the roots and their octaves, the clap
-//! on beat three (snaps in the verses), hats in eighths broken by 32nd and triplet rolls, a
-//! bell hook over bitcrushed keys and a night pad, moving Cm – A♭ – E♭ – B♭.
-//!
-//! Arrangement (64-row patterns of four bars, about 6.9 s each):
-//! keys intro · hook · verse · hook · short verse · bridge (beat out, the 808 under the keys)
-//! and a one-bar stop · last hook · outro.
+//! "Concrete Bloom": melodic trap, 140 BPM half-time, C minor.
 
 use super::demo::{n, put, put_fx};
 use super::*;
 use crate::instrument::trap;
 
-// instruments (1-based)
 const KICK: u8 = 1;
 const B808: u8 = 2;
 const CLAP: u8 = 3;
@@ -44,12 +36,10 @@ const G: u8 = 7;
 const GS: u8 = 8;
 const AS: u8 = 10;
 
-/// Scientific pitch to a Trackking note: middle C (C4) is C-5.
 fn sci(pc: u8, oct: u8) -> u8 {
     n(pc, oct + 1)
 }
 
-/// The chords, a bar each: Cm – A♭ – E♭ – B♭, voiced close around middle C.
 const CHORDS: [[(u8, u8); 3]; 4] = [
     [(G, 3), (C, 4), (DS, 4)],
     [(GS, 3), (C, 4), (DS, 4)],
@@ -57,10 +47,8 @@ const CHORDS: [[(u8, u8); 3]; 4] = [
     [(F, 3), (AS, 3), (D, 4)],
 ];
 
-/// A bar of a line: (row, length in rows, pitch class, scientific octave).
 type Line = &'static [(usize, usize, u8, u8)];
 
-/// The 808, four bars: long notes, gliding where one runs into the next.
 const BASS: [Line; 4] = [
     &[(0, 10, C, 1), (10, 6, C, 2)],
     &[(0, 12, GS, 1), (12, 4, G, 1)],
@@ -68,7 +56,6 @@ const BASS: [Line; 4] = [
     &[(0, 6, AS, 1), (6, 10, G, 1)],
 ];
 
-/// The bell hook, four bars; the second time round it ends on C.
 const HOOK: [Line; 4] = [
     &[(0, 3, DS, 6), (3, 3, D, 6), (6, 4, C, 6), (10, 6, G, 5)],
     &[
@@ -89,7 +76,6 @@ const HOOK: [Line; 4] = [
 ];
 const HOOK_END: Line = &[(0, 3, D, 6), (3, 3, DS, 6), (6, 4, D, 6), (10, 6, C, 6)];
 
-/// In the verses the bell only answers, at the end of every second bar.
 const ANSWER: [Line; 2] = [
     &[(10, 2, G, 5), (12, 4, C, 6)],
     &[(10, 2, AS, 5), (12, 4, D, 6)],
@@ -98,9 +84,7 @@ const ANSWER: [Line; 2] = [
 #[derive(Clone, Copy, PartialEq)]
 enum Hats {
     None,
-    /// eighths, rolling into the bar lines
     Eighths,
-    /// sixteenths and more rolls, for the verses
     Busy,
 }
 
@@ -115,10 +99,8 @@ struct Parts {
     keys: bool,
     pad: bool,
     hook: bool,
-    /// the hook's second half, ending on C
     hook_end: bool,
     answer: bool,
-    /// the last bar falls silent but for the keys
     stop: bool,
     end: bool,
 }
@@ -139,7 +121,6 @@ const NONE: Parts = Parts {
     end: false,
 };
 
-/// A note with a note-off at its end, unless something already sits there.
 fn note(p: &mut Pattern, row: usize, ch: usize, len: usize, (note, inst, vol): (u8, u8, u8)) {
     put(p, row, ch, note, inst, vol);
     let end = row + len;
@@ -267,7 +248,6 @@ fn pattern(x: Parts) -> Pattern {
             }
         }
         if x.keys {
-            // the chord on the downbeat and again on the and of three
             for (i, &(pc, oct)) in CHORDS[bar].iter().enumerate() {
                 for (r, len, vol) in [(0, 8, 30), (10, 6, 24)] {
                     note(&mut p, at + r, CH_KEYS + i, len, (sci(pc, oct), KEYS, vol));
@@ -335,11 +315,9 @@ pub fn demo_song() -> Song {
         s.instruments[i as usize - 1].delay_send = d;
         s.instruments[i as usize - 1].reverb_send = r;
     }
-    // the kick ducks the keys and pad a little
     for (i, duck) in [(KEYS, 0.2), (PAD, 0.25)] {
         s.instruments[i as usize - 1].duck = duck;
     }
-    // a dotted-eighth echo for the bell and a soft room
     s.fx = crate::engine::fx::FxSettings {
         delay_rows: 3.0,
         delay_feedback: 0.4,
@@ -386,7 +364,7 @@ pub fn demo_song() -> Song {
         ..NONE
     };
     let parts = vec![
-        // intro: the keys alone, then the pad and the hook on its own
+        // intro
         Parts { keys: true, ..NONE },
         Parts {
             keys: true,
@@ -441,7 +419,7 @@ pub fn demo_song() -> Song {
             stop: true,
             ..verse
         },
-        // bridge: the beat out, the 808 under keys and pad; hats creep back; a stop
+        // bridge
         Parts {
             bass: true,
             keys: true,
@@ -471,7 +449,6 @@ pub fn demo_song() -> Song {
             stop: true,
             ..NONE
         },
-        // last hook, with the open hats
         Parts { open: true, ..hook },
         Parts {
             hook_end: true,
@@ -484,7 +461,7 @@ pub fn demo_song() -> Song {
             open: true,
             ..hook
         },
-        // outro: the beat goes, the hook and keys ring on
+        // outro
         Parts {
             kick: false,
             hats: Hats::Eighths,

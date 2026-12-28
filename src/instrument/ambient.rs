@@ -1,13 +1,8 @@
-//! Ambient presets, after the slow generative music of the late 70s and 80s: a soft bell for
-//! loops that drift against each other, a glassy shimmer, a pad that breathes on its own, a deep
-//! drone, wind and a felted pluck. The Wavestation Style pads and drone, the D-50 bells and the
-//! ARP 2600 chatter are listed here too.
+//! Ambient presets.
 
 use super::factory::{ana, base, fm, op};
 use super::*;
 
-/// A soft, round bell with a long, slightly beating tail: two FM pairs, the second a hair
-/// sharp. Made to repeat in loops without tiring the ear.
 pub fn tape_bell() -> Instrument {
     fm(
         "Tape Bell",
@@ -23,7 +18,6 @@ pub fn tape_bell() -> Instrument {
     )
 }
 
-/// High and airy: an octave of soft triangles through a slow chorus, fading in and out.
 pub fn glass_shimmer() -> Instrument {
     ana(
         "Glass Shimmer",
@@ -48,8 +42,6 @@ pub fn glass_shimmer() -> Instrument {
     )
 }
 
-/// Two detuned saws, darkened, the filter breathing slowly by itself: chords that seem to
-/// move while held.
 pub fn drift_pad() -> Instrument {
     ana(
         "Drift Pad",
@@ -73,7 +65,6 @@ pub fn drift_pad() -> Instrument {
     )
 }
 
-/// The floor of the piece: a sine and a soft saw an octave up, low-passed, swelling slowly.
 pub fn deep_drone() -> Instrument {
     ana(
         "Deep Drone",
@@ -93,7 +84,6 @@ pub fn deep_drone() -> Instrument {
     )
 }
 
-/// Noise through a resonant band-pass that wanders up and down: wind over the drones.
 pub fn wind() -> Instrument {
     ana(
         "Wind",
@@ -111,7 +101,6 @@ pub fn wind() -> Instrument {
     )
 }
 
-/// A soft, felted pluck: triangle and sine, the filter closing quickly behind the attack.
 pub fn felt_pluck() -> Instrument {
     ana(
         "Felt Pluck",
