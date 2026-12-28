@@ -9,6 +9,14 @@ the new version's, and the GitHub release takes its notes from it.
 
 ## [Unreleased]
 
+### Added
+
+- Ambient presets after late-70s and 80s generative ambient (a soft Tape Bell for loops, a Glass
+  Shimmer, a self-moving Drift Pad, a Deep Drone, Wind, a Felt Pluck; the Wavestation Style
+  pads, D-50 bells and ARP 2600 chatter are listed there too), and a new example song,
+  "Driftglass": D Lydian at 70 BPM, bell and pluck loops of different lengths drifting in and
+  out of phase over a drone, with a soft CR-78 pulse in the middle.
+
 ## [0.2.4] - 2026-12-28
 
 ### Added

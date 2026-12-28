@@ -1,5 +1,6 @@
 //! Instrument definitions: sample, analog subtractive synth, 4-op FM synth, MIDI out.
 
+pub mod ambient;
 pub mod classic;
 pub mod classic2;
 pub mod dnb;

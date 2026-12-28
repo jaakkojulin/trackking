@@ -122,6 +122,10 @@ The 300 or so factory presets are in these groups:
   Rhythm Composer (808/909-style kits), LinnDrum Style (punchy early-80s kit with a gated
   snare and tuned toms) and CR-78 Style (soft rhythm box: snap snare, guiro, bongos, metal beat).
 - **Genres**:
+  - **Ambient**: late-70s and 80s generative ambient: a soft FM Tape Bell made for loops, a
+    Glass Shimmer, a Drift Pad whose filter breathes on its own, a Deep Drone, Wind and a
+    Felt Pluck; the WS Vector Pad, WS Ambient Drone, WS Choir Sweep, D50 Fantasia, D50 Breath
+    Pad and 2600 S&H Chatter are listed here too.
   - **Drum & Bass**: late-90s liquid: a tight kick and crisp snare for a rolling break (ghost
     notes on the same snare, softly), hat, ride, a clean Liquid Sub that glides, the Reese
     Bass, an Atmosphere Pad and Rain.

@@ -9,6 +9,7 @@ from the factory presets, so it doubles as a tour of the sounds.
 | `biscaynenights.tkk` | Mid-80s TV crime-drama score: gated drums, FM bass, a lead that bends like a guitar |
 | `chromehorizon.tkk` | Outrun synthwave at 100 BPM on the Synthwave presets: LinnDrum Style kit with a gated snare and electronic tom fills, an SH-101 Style bass pulsing in octaves, Juno arpeggio and strings, a gliding Outrun Lead theme, D-50 Style bells in the bridge, and a guitar solo bent in with Gxx |
 | `cinematic1986.tkk` | 1986 blockbuster: DX-style piano, gated drums, guitar-synth anthem with a key change |
+| `driftglass.tkk` | Generative ambient at 70 BPM in D Lydian on the Ambient presets: Tape Bell and Felt Pluck loops of 74, 102 and 130 rows drifting in and out of phase over a deep drone, wind and a pad moving between Dmaj7 and E over D, Wavestation Style pads, D-50 Style bells at the turns, ARP 2600 Style chatter and a soft CR-78 Style pulse in the middle |
 | `faultlines.tkk` | Early-80s prog rock in 7/8 and 3/4: OB-X style brass riff, Minimoog bass, Mono/Poly solo, rock kit |
 | `funkstille.tkk` | Slow 60s radio-play electronics on the Subharchord presets: undertone drone, interval signal, bells, formant choir |
 | `gridcity.tkk` | Robotic electro-pop: vocoder-style choir, a robot voice "spoken" with Zxx |

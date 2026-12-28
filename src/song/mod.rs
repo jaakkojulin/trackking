@@ -11,6 +11,8 @@ pub mod cinematic1986;
 #[cfg(test)]
 pub mod demo;
 #[cfg(test)]
+pub mod driftglass;
+#[cfg(test)]
 pub mod faultlines;
 #[cfg(test)]
 pub mod funkstille;

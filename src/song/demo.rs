@@ -100,6 +100,7 @@ pub(super) fn notes_left_hanging(s: &Song) -> Vec<String> {
 /// Channels an example holds across whole patterns on purpose (drones), by file name.
 pub(super) fn held_on_purpose(name: &str) -> &'static [usize] {
     match name {
+        "driftglass" => super::driftglass::HELD,
         "stahlwerk" => super::stahlwerk::HELD,
         _ => &[],
     }
@@ -158,6 +159,7 @@ pub fn examples() -> Vec<(&'static str, super::Song)> {
         ("magneticshore", super::magneticshore::demo_song()),
         ("gridcity", super::gridcity::demo_song()),
         ("polarorbit", super::polarorbit::demo_song()),
+        ("driftglass", super::driftglass::demo_song()),
         ("faultlines", super::faultlines::demo_song()),
         ("harbourlights", super::harbourlights::demo_song()),
         ("launchwindow", super::launchwindow::demo_song()),

@@ -35,6 +35,7 @@ pub const GROUPS: [(&str, &[&str]); 5] = [
     (
         "Genres",
         &[
+            "Ambient",
             "Drum & Bass",
             "EBM & Industrial",
             "Electro",
@@ -187,6 +188,17 @@ pub const ALSO: &[(&str, &[&str])] = &[
     ("Percussion", &["Concert Timpani"]),
     ("Rave", &["Reese Bass"]),
     ("Jungle", &["Liquid Sub", "Atmosphere Pad", "Reese Bass"]),
+    (
+        "Ambient",
+        &[
+            "WS Vector Pad",
+            "WS Ambient Drone",
+            "WS Choir Sweep",
+            "D50 Fantasia",
+            "D50 Breath Pad",
+            "2600 S&H Chatter",
+        ],
+    ),
     (
         "EBM & Industrial",
         &[
@@ -2649,6 +2661,17 @@ pub fn factory() -> Vec<Preset> {
             ],
         ),
         (
+            "Ambient",
+            vec![
+                super::ambient::tape_bell(),
+                super::ambient::glass_shimmer(),
+                super::ambient::drift_pad(),
+                super::ambient::deep_drone(),
+                super::ambient::wind(),
+                super::ambient::felt_pluck(),
+            ],
+        ),
+        (
             "EBM & Industrial",
             vec![
                 super::ebm::kick(),
@@ -3076,6 +3099,8 @@ fn default_sends(category: &str, i: &mut Instrument) {
         ("Jungle", "Skank" | "Ragga Stab" | "Dub Siren") => (0.35, 0.3),
         ("Jungle", "Break Snare" | "Break Ride" | "Reverse Cymbal") => (0.05, 0.25),
         ("Jungle", _) => (0.0, 0.05),
+        ("Ambient", "Tape Bell" | "Felt Pluck") => (0.4, 0.6),
+        ("Ambient", _) => (0.1, 0.6),
         ("EBM & Industrial", "Barked Voice" | "Anvil") => (0.25, 0.2),
         ("EBM & Industrial", "Industrial Drone" | "Machine Hiss") => (0.0, 0.4),
         ("EBM & Industrial", "EBM Snare" | "Steel Stab") => (0.1, 0.15),
