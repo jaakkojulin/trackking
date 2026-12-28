@@ -862,6 +862,13 @@ impl App {
         });
     }
 
+    fn skip_order(&mut self, d: i8) {
+        if self.mon.mode != PlayMode::Song {
+            return self.msg("Skipping orders works while the song plays (F5)");
+        }
+        self.send(Command::SkipOrder(d));
+    }
+
     fn stop(&mut self) {
         self.send(Command::Stop);
         self.send(Command::AllNotesOff);
@@ -1150,6 +1157,8 @@ impl App {
             (KeyCode::F(6), _) => return self.play_pattern(if shift { self.cur_row } else { 0 }),
             (KeyCode::F(7), _) => return self.play_pattern(self.cur_row),
             (KeyCode::F(8), _) => return self.stop(),
+            (KeyCode::Right, _) if ctrl || alt => return self.skip_order(1),
+            (KeyCode::Left, _) if ctrl || alt => return self.skip_order(-1),
             (KeyCode::F(9), _) if alt || ctrl => return self.toggle_mute(false),
             (KeyCode::F(10), _) if alt || ctrl => return self.toggle_mute(true),
             (KeyCode::F(9), _) | (KeyCode::Char('o'), true) => {
@@ -1239,6 +1248,8 @@ impl App {
                 KeyCode::Char('<') | KeyCode::Char('[') => {
                     return self.cur_inst = self.cur_inst.saturating_sub(1).max(1);
                 }
+                KeyCode::Char('}') => return self.skip_order(1),
+                KeyCode::Char('{') => return self.skip_order(-1),
                 _ => {}
             }
         }

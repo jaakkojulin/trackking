@@ -26,6 +26,8 @@ the new version's, and the GitHub release takes its notes from it.
 - Swing and lag: in the song settings, "Swing" (50% straight to 75%) and "Swing unit" (16ths
   or 8ths) set the groove, and each channel, a player, uses its own share of it ("Channel
   swing") and can sit behind the beat ("Channel lag", up to 30 ms). Exports to Csound.
+- Ctrl-→ and Ctrl-← (or } and {) skip to the next or previous order while the song plays, without
+  stopping: tempo and sounding notes carry on.
 - Drum machine presets: LinnDrum Style (punchy kick, snares including a gated one, clap, hats,
   tambourine, tuned toms) and CR-78 Style (soft kick, snap snare, hat, guiro, bongos, metal
   beat).

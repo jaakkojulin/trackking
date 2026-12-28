@@ -13,6 +13,7 @@ Press **F1** in the app for this list on screen.
 | F6 / F7 | Play pattern / from the cursor row |
 | F8 | Stop (also sends MIDI panic) |
 | Ctrl-P · Ctrl-L | Play/stop song · Loop pattern |
+| Ctrl-→ · Ctrl-← (or } · {) | While the song plays: skip to the next · previous order |
 | Ctrl-F | Follow playback on/off |
 
 ## Files and editing

@@ -17,6 +17,7 @@ const LEFT: &[(&str, &str)] = &[
     ("F6 / F7", "Play pattern / from cursor row"),
     ("F8", "Stop (+ MIDI panic)"),
     ("^P  ^L", "Play/stop song · loop pattern"),
+    ("^◂ ^▸  { }", "Skip to previous · next order"),
     ("^F", "Toggle follow playback"),
     ("#", "Files"),
     ("^S  F10", "Save · Save as"),

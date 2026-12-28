@@ -46,6 +46,40 @@ impl Engine {
         }
     }
 
+    /// Jump to row 0 of the next (`d` > 0) or previous order, as a pattern jump would:
+    /// tempo, speed and sounding notes carry on. Past the end it wraps to the first order;
+    /// before the first it restarts the first. Only while playing the song.
+    pub(super) fn skip_order(&mut self, d: i8) {
+        if self.seq.mode != PlayMode::Song {
+            return;
+        }
+        let cur = self.seq.order;
+        let entered = if d > 0 {
+            self.enter_order(cur + 1) || self.enter_order(0)
+        } else {
+            // the nearest playable order before this one
+            (0..cur)
+                .rev()
+                .find(|&o| {
+                    self.song
+                        .orders
+                        .get(o)
+                        .is_some_and(|&p| p != ORDER_SKIP && p != ORDER_END)
+                })
+                .is_some_and(|o| self.enter_order(o))
+                || self.enter_order(cur)
+        };
+        if !entered {
+            return;
+        }
+        self.seq.row = 0;
+        self.seq.tick = 0;
+        self.seq.pattern_delay = 0;
+        self.seq.pending_break = None;
+        self.seq.pending_jump = None;
+        self.visited.iter_mut().for_each(|v| *v = 0);
+    }
+
     fn pattern_rows(&self) -> usize {
         self.song
             .patterns

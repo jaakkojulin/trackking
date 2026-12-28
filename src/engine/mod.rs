@@ -32,6 +32,9 @@ pub enum Command {
         row: usize,
     },
     Stop,
+    /// While playing the song, go straight to the start of the next (+1) or previous (-1)
+    /// order, keeping tempo, speed and sounding notes.
+    SkipOrder(i8),
     LiveNoteOn {
         key: u32,
         inst: u8,
@@ -298,6 +301,7 @@ impl Engine {
                 self.play(PlayMode::Pattern, 0, row);
                 self.seq.pattern = pattern;
             }
+            Command::SkipOrder(d) => self.skip_order(d),
             Command::Stop => {
                 self.stop();
                 self.delay.clear();
@@ -843,6 +847,44 @@ pub(crate) mod tests {
             ..Default::default()
         };
         s
+    }
+
+    #[test]
+    fn skip_order_jumps_and_wraps() {
+        use crate::song::{ORDER_END, ORDER_SKIP};
+        let mut s = Song::new();
+        s.tempo = 200;
+        s.orders = vec![0, ORDER_SKIP, 1, 2, ORDER_END];
+        for p in 0..3 {
+            s.pattern_mut(p);
+        }
+        let mut e = Engine::new(Arc::new(s), 48000.0);
+        e.play(PlayMode::Song, 0, 0);
+        let mut buf = vec![0.0; 2 * 4800];
+        e.render(&mut buf);
+        e.handle(Command::SkipOrder(1));
+        assert_eq!(
+            (e.seq.order, e.seq.pattern, e.seq.row),
+            (2, 1, 0),
+            "skips the +++"
+        );
+        e.render(&mut buf);
+        let tempo = e.seq.tempo;
+        e.handle(Command::SkipOrder(1));
+        assert_eq!((e.seq.order, e.seq.row), (3, 0));
+        assert_eq!(e.seq.tempo, tempo, "tempo carries on");
+        e.handle(Command::SkipOrder(1));
+        assert_eq!(e.seq.order, 0, "past the end wraps to the first order");
+        e.handle(Command::SkipOrder(-1));
+        assert_eq!(e.seq.order, 0, "before the first restarts the first");
+        e.handle(Command::SkipOrder(1));
+        e.handle(Command::SkipOrder(-1));
+        assert_eq!(e.seq.order, 0, "back over the +++");
+        e.render(&mut buf);
+        assert_eq!(e.seq.mode, PlayMode::Song);
+        e.play(PlayMode::Pattern, 0, 5);
+        e.handle(Command::SkipOrder(1));
+        assert_eq!(e.seq.mode, PlayMode::Pattern, "ignored outside song play");
     }
 
     #[test]
