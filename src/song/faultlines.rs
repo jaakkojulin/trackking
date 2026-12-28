@@ -510,6 +510,22 @@ pub fn demo_song() -> Song {
     s.speed = 6;
     s.mix_volume = 0.85;
     s.set_channels(CHANNELS);
+    super::demo::name_channels(
+        &mut s,
+        &[
+            (CH_KICK, "Kick"),
+            (CH_SNARE, "Snare"),
+            (CH_HAT, "Hat"),
+            (CH_TOM, "Tom"),
+            (CH_CRASH, "Crash"),
+            (CH_BASS, "Bass"),
+            (CH_BRASS, "Brass"),
+            (CH_PAD, "Pad"),
+            (CH_ARP, "Arp"),
+            (CH_LEAD, "Lead"),
+            (CH_SOLO, "Solo"),
+        ],
+    );
     s.instruments = {
         let mut v = vec![
             classic::obx_brass(),

@@ -303,6 +303,22 @@ pub fn demo_song() -> Song {
     song.speed = 6;
     song.mix_volume = 1.25;
     song.set_channels(CHANNELS);
+    super::demo::name_channels(
+        &mut song,
+        &[
+            (CH_MEL, "Melody"),
+            (CH_MEL2, "Melody 2"),
+            (CH_IN1, "Inner 1"),
+            (CH_IN2, "Inner 2"),
+            (CH_BASS, "Bass"),
+            (CH_BASS2, "Bass 2"),
+            (CH_TIMP, "Timpani"),
+            (CH_BELL, "Bell"),
+            (CH_IN1B, "Inner 1b"),
+            (CH_IN2B, "Inner 2b"),
+            (CH_CTRL, "Tempo"),
+        ],
+    );
     song.instruments = {
         let mut whistle = classic::moog_flute();
         whistle.name = "Tomita Whistle".into();

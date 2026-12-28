@@ -28,6 +28,8 @@ the new version's, and the GitHub release takes its notes from it.
   swing") and can sit behind the beat ("Channel lag", up to 30 ms). Exports to Csound.
 - Ctrl-→ and Ctrl-← (or } and {) skip to the next or previous order while the song plays, without
   stopping: tempo and sounding notes carry on.
+- Channels can be named ("Kick", "Lead"): Channel name in the song settings (F4), shown over
+  the channel in the pattern editor.
 - Zxx filters drum instruments: below Z40 a low-pass closes over the whole drum (Z00 is about
   280 Hz), for muffled breaks that open up. Exports to Csound. A song that already put Zxx below
   Z40 on a drum channel, where it used to do nothing, now hears the filter.

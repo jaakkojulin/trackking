@@ -1185,6 +1185,34 @@ mod tests {
         }
     }
 
+    /// A channel named in the song settings (F4) shows its name over its column.
+    #[test]
+    fn channel_names_show_in_the_pattern_header() {
+        let mut app = app::build(crate::song::Song::new(), None);
+        let mut term = Terminal::new(TestBackend::new(80, 24)).unwrap();
+        let key = |c| KeyEvent::new(c, KeyModifiers::NONE);
+        app.screen = Screen::Orders;
+        app.order_focus = app::Focus::Right;
+        app.song_field = 26;
+        app.on_key(key(KeyCode::Enter));
+        for c in "Kick".chars() {
+            app.on_key(key(KeyCode::Char(c)));
+        }
+        app.on_key(key(KeyCode::Enter));
+        assert_eq!(app.song.channel_settings[0].name, "Kick");
+        app.screen = Screen::Pattern;
+        term.draw(|f| super::draw(f, &mut app)).unwrap();
+        let text = dump(&term);
+        assert!(
+            text.contains("01 Kick ") && text.contains("Channel 02"),
+            "{text}"
+        );
+        // ten characters of a name fit
+        app.song.channel_settings[1].name = "Supersaw 1".into();
+        term.draw(|f| super::draw(f, &mut app)).unwrap();
+        assert!(dump(&term).contains("02 Supersaw 1"));
+    }
+
     /// At 80x24 the grouped column scrolls to keep a category deep in Classic Synths in view.
     #[test]
     fn preset_picker_fits_80x24() {

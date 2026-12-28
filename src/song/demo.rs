@@ -110,6 +110,23 @@ pub(super) fn release_idle_channels(s: &mut Song) {
     }
 }
 
+/// Name the channels: each entry names the channels from its own up to the next entry's (or
+/// the last channel), numbered when there are several ("Pad 1", "Pad 2").
+pub(super) fn name_channels(s: &mut Song, names: &[(usize, &str)]) {
+    let mut sorted = names.to_vec();
+    sorted.sort_by_key(|&(ch, _)| ch);
+    for (k, &(from, name)) in sorted.iter().enumerate() {
+        let to = sorted.get(k + 1).map_or(s.channels, |&(ch, _)| ch);
+        for (i, ch) in (from..to).enumerate() {
+            s.channel_settings[ch].name = if to - from > 1 {
+                format!("{name} {}", i + 1)
+            } else {
+                name.to_string()
+            };
+        }
+    }
+}
+
 /// Every example song, by its file name in `examples/` (without `.tkk`).
 pub fn examples() -> Vec<(&'static str, super::Song)> {
     vec![

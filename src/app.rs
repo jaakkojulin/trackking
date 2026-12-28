@@ -48,6 +48,7 @@ pub enum PromptAction {
     SaveAs,
     RenameSong,
     RenameInstrument(usize),
+    RenameChannel(usize),
     SaveUserPreset(usize),
 }
 
@@ -2124,7 +2125,7 @@ impl App {
         }
     }
 
-    pub const SONG_FIELDS: [&'static str; 26] = [
+    pub const SONG_FIELDS: [&'static str; 27] = [
         "Song name",
         "Tempo",
         "Speed",
@@ -2151,6 +2152,7 @@ impl App {
         "Swing unit",
         "Channel swing",
         "Channel lag",
+        "Channel name",
     ];
 
     pub fn song_field_value(&self, i: usize) -> String {
@@ -2192,6 +2194,10 @@ impl App {
             },
             24 => format!("{:.0}% (channel {:02})", cs.swing * 100.0, self.cur_ch + 1),
             25 => format!("{:.0} ms (channel {:02})", cs.lag_ms, self.cur_ch + 1),
+            26 => match cs.name.as_str() {
+                "" => format!("(none) (channel {:02}) Enter", self.cur_ch + 1),
+                name => format!("{name} (channel {:02})", self.cur_ch + 1),
+            },
             _ => String::new(),
         }
     }
@@ -2291,6 +2297,14 @@ impl App {
                         title: "Song name".into(),
                         text: self.song.name.clone(),
                         action: PromptAction::RenameSong,
+                    }));
+                }
+                KeyCode::Enter if self.song_field == 26 => {
+                    let ch = self.cur_ch;
+                    self.modal = Some(Modal::Prompt(Prompt {
+                        title: format!("Channel {:02} name", ch + 1),
+                        text: self.song.channel_settings[ch].name.clone(),
+                        action: PromptAction::RenameChannel(ch),
                     }));
                 }
                 KeyCode::Left | KeyCode::Right => {
@@ -2796,6 +2810,10 @@ impl App {
             PromptAction::RenameInstrument(i) => {
                 self.snapshot();
                 self.song.instruments[i].name = p.text.chars().take(24).collect();
+            }
+            PromptAction::RenameChannel(ch) => {
+                self.snapshot();
+                self.song.channel_settings[ch].name = p.text.trim().chars().take(24).collect();
             }
         }
     }

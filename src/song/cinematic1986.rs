@@ -347,6 +347,25 @@ pub fn demo_song() -> Song {
     s.speed = 6;
     s.mix_volume = 0.75;
     s.set_channels(CHANNELS);
+    super::demo::name_channels(
+        &mut s,
+        &[
+            (CH_KICK, "Kick"),
+            (CH_SNARE, "Snare"),
+            (CH_HAT, "Hat"),
+            (CH_TOM, "Tom"),
+            (CH_BASS, "Bass"),
+            (CH_STR, "Strings"),
+            (CH_ARP, "Arp"),
+            (CH_ECHO, "Echo"),
+            (CH_MEL, "Melody"),
+            (CH_BELL, "Bell"),
+            (CH_BRASS, "Brass"),
+            (CH_LEAD, "Lead"),
+            (CH_CRASH, "Crash"),
+            (CH_GONG, "Gong"),
+        ],
+    );
     s.instruments = vec![
         classic::dx_grand(),
         presets::cinema_strings(),

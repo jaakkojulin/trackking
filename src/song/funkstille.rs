@@ -241,6 +241,18 @@ pub fn demo_song() -> Song {
     s.speed = 6;
     s.mix_volume = 1.2;
     s.set_channels(CHANNELS);
+    super::demo::name_channels(
+        &mut s,
+        &[
+            (CH_DRONE, "Drone"),
+            (CH_SIGNAL, "Signal"),
+            (CH_BELL, "Bell"),
+            (CH_CHOIR, "Choir"),
+            (CH_LEAD, "Lead"),
+            (CH_BASS, "Bass"),
+            (CH_SWEEP, "Sweep"),
+        ],
+    );
     s.instruments = vec![
         classic::sh_drone(),
         classic::sh_signal(),

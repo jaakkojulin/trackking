@@ -216,6 +216,20 @@ pub fn demo_song() -> Song {
     s.speed = 6;
     s.mix_volume = 1.25;
     s.set_channels(CHANNELS);
+    super::demo::name_channels(
+        &mut s,
+        &[
+            (CH_SEQ, "Sequence"),
+            (CH_GLASS, "Glass"),
+            (CH_BASS, "Bass"),
+            (CH_PAD, "Pad"),
+            (CH_BELL, "Bell"),
+            (CH_LEAD, "Lead"),
+            (CH_SHAKER, "Shaker"),
+            (CH_KICK, "Kick"),
+            (CH_ORGAN, "Organ"),
+        ],
+    );
     s.instruments = {
         let mut v = vec![
             classic::ppg_harmonic_pluck(),

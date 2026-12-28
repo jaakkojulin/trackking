@@ -220,6 +220,8 @@ pub struct ChannelSettings {
     pub swing: f32,
     /// How far behind the beat this player sits, in milliseconds (0..30).
     pub lag_ms: f32,
+    /// What the channel plays ("Kick", "Lead"); empty shows "Channel NN".
+    pub name: String,
 }
 
 impl Default for ChannelSettings {
@@ -230,6 +232,7 @@ impl Default for ChannelSettings {
             mute: false,
             swing: 1.0,
             lag_ms: 0.0,
+            name: String::new(),
         }
     }
 }

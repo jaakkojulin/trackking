@@ -49,6 +49,9 @@ Press **F1** in the app for this list on screen.
 | Alt-Q · Alt-A | Transpose the selection ±1 semitone (Shift = octave) |
 | Alt/Ctrl-F9 · Alt/Ctrl-F10 | Mute · Solo the channel |
 
+To name a channel ("Kick", "Lead"), put the pattern cursor on it, open the song settings (F4),
+pick **Channel name** and press Enter. The name shows over the channel's column.
+
 ## Instruments (F3)
 
 | Key | Action |

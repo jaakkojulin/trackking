@@ -231,6 +231,19 @@ pub fn demo_song() -> Song {
     s.mix_volume = 1.0;
     s.highlight_major = 32;
     s.set_channels(CHANNELS);
+    super::demo::name_channels(
+        &mut s,
+        &[
+            (CH_PAD, "Pad"),
+            (CH_BRASS, "Brass"),
+            (CH_BASS, "Bass"),
+            (CH_LEAD, "Lead"),
+            (CH_BELLS, "Bells"),
+            (CH_TIMP, "Timpani"),
+            (CH_GONG, "Gong"),
+            (CH_OCEAN, "Ocean"),
+        ],
+    );
     s.instruments = {
         let mut v = vec![
             fac::nebula_pad(),

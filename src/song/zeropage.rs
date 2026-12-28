@@ -296,6 +296,7 @@ pub fn demo_song() -> Song {
     s.speed = 6;
     s.mix_volume = 1.1;
     s.set_channels(CHANNELS);
+    super::demo::name_channels(&mut s, &[(0, "Bass+Drum"), (1, "Arps"), (2, "Lead")]);
     s.instruments = vec![
         classic::sid_pwm_lead(),
         classic::sid_saw_lead(),

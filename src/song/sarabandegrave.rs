@@ -92,6 +92,24 @@ pub fn demo_song() -> Song {
     song.speed = 6;
     song.mix_volume = 1.5;
     song.set_channels(CHANNELS);
+    super::demo::name_channels(
+        &mut song,
+        &[
+            (CH_MEL, "Melody"),
+            (CH_MEL2, "Melody 2"),
+            (CH_IN1, "Inner 1"),
+            (CH_IN2, "Inner 2"),
+            (CH_BASS, "Bass"),
+            (CH_BASS2, "Bass 2"),
+            (CH_TIMP, "Timpani"),
+            (CH_HPS1, "Hpsd 1"),
+            (CH_HPS2, "Hpsd 2"),
+            (CH_HPSB, "Hpsd Bass"),
+            (CH_BRASS1, "Brass 1"),
+            (CH_BRASS2, "Brass 2"),
+            (CH_CTRL, "Tempo"),
+        ],
+    );
     song.instruments = {
         let mut v = vec![
             orchestral::violins(),

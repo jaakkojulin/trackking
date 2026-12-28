@@ -436,6 +436,23 @@ pub fn demo_song() -> Song {
     s.speed = 6;
     s.mix_volume = 1.0;
     s.set_channels(CHANNELS);
+    super::demo::name_channels(
+        &mut s,
+        &[
+            (CH_KICK, "Kick"),
+            (CH_SNARE, "Snare"),
+            (CH_GHOST, "Ghost"),
+            (CH_HAT, "Hat"),
+            (CH_RIDE, "Ride"),
+            (CH_SUB, "Sub"),
+            (CH_REESE, "Reese"),
+            (CH_ATMOS, "Atmos"),
+            (CH_PAD, "Pad"),
+            (CH_BELL, "Bell"),
+            (CH_CRYSTAL, "Crystal"),
+            (CH_RAIN, "Rain"),
+        ],
+    );
     s.instruments = vec![
         dnb::kick(),
         dnb::snare(),

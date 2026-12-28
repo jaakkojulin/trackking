@@ -364,6 +364,23 @@ pub fn demo_song() -> Song {
     s.speed = 6;
     s.mix_volume = 0.95;
     s.set_channels(CHANNELS);
+    super::demo::name_channels(
+        &mut s,
+        &[
+            (CH_KICK, "Kick"),
+            (CH_SNARE, "Snare"),
+            (CH_HAT, "Hat"),
+            (CH_METAL, "Metal"),
+            (CH_CLAP, "Clap"),
+            (CH_TOM, "Tom"),
+            (CH_BASS, "Bass"),
+            (CH_SEQ, "Sequence"),
+            (CH_CHOIR, "Choir"),
+            (CH_LEAD, "Lead"),
+            (CH_VOICE, "Voice"),
+            (CH_BLIP, "Blip"),
+        ],
+    );
     s.instruments = {
         let mut v = vec![
             fac::electro_kick(),

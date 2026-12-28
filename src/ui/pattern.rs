@@ -77,10 +77,12 @@ pub fn draw(buf: &mut Buffer, app: &mut App, area: Rect) {
         }
         let x = area.x + ROWNUM_W + vc as u16 * CH_W;
         let cs = &app.song.channel_settings[ch];
-        let label = if cs.mute {
-            format!(" Muted {:02}   ", ch + 1)
-        } else {
-            format!(" Channel {:02} ", ch + 1)
+        let label = match (cs.name.as_str(), cs.mute) {
+            ("", true) => format!(" Muted {:02}   ", ch + 1),
+            ("", false) => format!(" Channel {:02} ", ch + 1),
+            // a muted channel keeps its name, in the muted colour; from the column's edge, so
+            // ten characters of the name fit
+            (name, _) => format!("{:02} {name:<11}", ch + 1),
         };
         let style = if cs.mute {
             Style::default().fg(t.muted).bg(t.panel)
