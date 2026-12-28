@@ -35,6 +35,7 @@ pub const GROUPS: [(&str, &[&str]); 5] = [
     (
         "Genres",
         &[
+            "Drum & Bass",
             "Electro",
             "Happy Hardcore",
             "House",
@@ -181,6 +182,7 @@ pub const ALSO: &[(&str, &[&str])] = &[
         ],
     ),
     ("Percussion", &["Concert Timpani"]),
+    ("Rave", &["Reese Bass"]),
 ];
 
 /// Indices into `lib` of the presets shown in `category`: its own, then those listed in `ALSO`.
@@ -2587,12 +2589,19 @@ pub fn factory() -> Vec<Preset> {
         ),
         (
             "Rave",
+            vec![hoover(), rave_stab(), euro_lead(), gabber_kick()],
+        ),
+        (
+            "Drum & Bass",
             vec![
-                hoover(),
-                rave_stab(),
+                super::dnb::kick(),
+                super::dnb::snare(),
+                super::dnb::hat(),
+                super::dnb::ride(),
+                super::dnb::sub(),
                 reese_bass(),
-                euro_lead(),
-                gabber_kick(),
+                super::dnb::atmos_pad(),
+                super::dnb::rain(),
             ],
         ),
         (
@@ -2996,6 +3005,10 @@ fn default_sends(category: &str, i: &mut Instrument) {
         ("House", "Deep Pad") => (0.0, 0.45),
         ("House", "House Clap" | "House Rim" | "House Conga") => (0.05, 0.2),
         ("House", _) => (0.0, 0.05),
+        ("Drum & Bass", "Atmosphere Pad" | "Rain") => (0.0, 0.5),
+        ("Drum & Bass", "DnB Snare" | "DnB Ride") => (0.05, 0.2),
+        ("Drum & Bass", "Reese Bass") => (0.0, 0.15),
+        ("Drum & Bass", _) => (0.0, 0.05),
         ("Trance", "Trance Pluck" | "Trance Gate") => (0.3, 0.25),
         ("Trance", "Trance Strings" | "Trance Riser" | "Trance Downlifter") => (0.0, 0.45),
         ("Trance", "Trance Clap" | "Trance Snare" | "Trance Crash") => (0.05, 0.2),

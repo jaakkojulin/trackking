@@ -31,6 +31,10 @@ the new version's, and the GitHub release takes its notes from it.
 - Zxx filters drum instruments: below Z40 a low-pass closes over the whole drum (Z00 is about
   280 Hz), for muffled breaks that open up. Exports to Csound. A song that already put Zxx below
   Z40 on a drum channel, where it used to do nothing, now hears the filter.
+- Drum & Bass presets after late-90s liquid drum & bass (kick, snare, hat, ride, Liquid Sub,
+  Atmosphere Pad, Rain; Reese Bass moves here from Rave and is still listed there), and a new
+  example song, "Tidal Lock": liquid drum & bass at 174 BPM with a rolling break, D-50 Style
+  bells, a Wavestation Style pad and a section of jungle edits.
 - Trance presets after late-90s uplifting trance (kick, clap, roll snare, hats, crash, rolling
   bass, Trance Gate pad, strings, riser, downlifter; Trance Pluck moves here from Techno), and a
   new example song, "Lucent": trance at 138 BPM with JP-8000 Style supersaws, an anthem melody,

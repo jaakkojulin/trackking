@@ -21,6 +21,7 @@ from the factory presets, so it doubles as a tour of the sounds.
 | `polarorbit.tkk` | Berlin-school sequencers with Jupiter-style strings, brass and leads |
 | `sarabande.tkk` | Handel's Sarabande from the Suite in D minor (HWV 437), the theme and Handel's own two variations as printed in 1733: film-score strings and timpani, Moog counterpoint, a dreamy whistle over a running bass, and a grand return |
 | `sarabandegrave.tkk` | The same Sarabande, slow and grand in the manner of 1970s period-film scores: timpani on every beat, harpsichord continuo, the theme rising from cellos to full orchestra |
+| `tidallock.tkk` | Late-90s liquid drum & bass at 174 BPM on the Drum & Bass presets: a rolling two-step break with ghost notes, sub and Reese under a Dm9 – B♭maj9 vamp, D-50 Style bells and crystal arpeggios over a Wavestation Style pad, rain, and a section of jungle edits (Qxx rolls, SDx delays) |
 | `warehouse303.tkk` | Acid techno: 909-style drums, Zxx filter sweeps, a hoover drop |
 | `zeropage.tkk` | C64 game tune on the SID presets and three voices: bass and drums share one, chords are fast arpeggios |
 | `zuckerwatte.tkk` | Happy hardcore at 197 BPM: offbeat bass and hats, rave piano, a helium-voiced verse, snare rolls climbing into each drop, a supersaw hook and a key change at the end |

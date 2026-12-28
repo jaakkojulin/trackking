@@ -2,6 +2,7 @@
 
 pub mod classic;
 pub mod classic2;
+pub mod dnb;
 pub mod drum;
 pub mod envelope;
 pub mod factory;

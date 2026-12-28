@@ -122,6 +122,9 @@ The 300 or so factory presets are in these groups:
   Rhythm Composer (808/909-style kits), LinnDrum Style (punchy early-80s kit with a gated
   snare and tuned toms) and CR-78 Style (soft rhythm box: snap snare, guiro, bongos, metal beat).
 - **Genres**:
+  - **Drum & Bass**: late-90s liquid: a tight kick and crisp snare for a rolling break (ghost
+    notes on the same snare, softly), hat, ride, a clean Liquid Sub that glides, the Reese
+    Bass, an Atmosphere Pad and Rain.
   - **Electro**: robot voices, a vocoder-style choir, electro kit and bass.
   - **Happy Hardcore**: a short overdriven kick, clap, a snare that follows the note for
     climbing rolls, offbeat hat and bass, rave piano, a supersaw hook, the "Helium Vox"

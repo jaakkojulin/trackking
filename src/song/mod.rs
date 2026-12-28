@@ -36,6 +36,8 @@ pub mod sarabande;
 #[cfg(test)]
 pub mod sarabandegrave;
 #[cfg(test)]
+pub mod tidallock;
+#[cfg(test)]
 pub mod warehouse303;
 #[cfg(test)]
 pub mod zeropage;
