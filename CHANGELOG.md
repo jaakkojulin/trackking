@@ -35,6 +35,7 @@ the new version's, and the GitHub release takes its notes from it.
   Distorted in the drops), sliding the way a 303 does, and the kick now ducks the chords,
   stabs, hoover and sub.
 - "Cinematic 1986" plays its drums on the LinnDrum Style kit (gated snare, tuned toms).
+- "Harbour Lights" plays its kick and snare on the Simmons Style kit, with the Linn hat.
 
 ## [0.2.4] - 2026-12-28
 

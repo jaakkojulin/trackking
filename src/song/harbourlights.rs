@@ -2,14 +2,15 @@
 //! CS-80 and DX7 style presets. The DX tine piano comps the chords, a chorused Juno
 //! arpeggio runs underneath, an Alpha Juno square bass pushes the eighths, Juno strings and
 //! a PWM pad hold the harmony, a CS-80 glide lead sings the chorus and the CS brass swells in
-//! for the last choruses; DX tubular bells ring over the breakdown. Gated drums.
+//! for the last choruses; DX tubular bells ring over the breakdown. The drums are the
+//! Simmons Style kit (kick, snare, tom fills) with the Linn hat.
 //!
 //! Arrangement (64-row patterns, 4 bars each, 100 BPM):
 //! intro · verse ×2 · chorus ×2 · breakdown · build · verse · chorus ×2 (with brass) · outro
 
 use super::demo::{gate, n, put, put_fx, release_idle_channels};
 use super::*;
-use crate::instrument::{classic, factory as fac, presets};
+use crate::instrument::{classic, factory as fac, machines};
 
 const CS: u8 = 1;
 const DS: u8 = 3;
@@ -267,12 +268,11 @@ fn pattern(bars: &[Bar; 4], l: Layers) -> Pattern {
                     CH_KICK,
                     n(C, 3),
                     KICK,
-                    if k == 0 { 54 } else { 46 },
+                    if k == 0 { 46 } else { 40 },
                 );
             }
             for k in [4, 12] {
-                put(&mut p, r0 + k, CH_SNARE, n(C, 4), SNARE, 50);
-                gate(&mut p, r0 + k, CH_SNARE, 3);
+                put(&mut p, r0 + k, CH_SNARE, n(E, 4), SNARE, 64);
                 if l.clap {
                     put(&mut p, r0 + k, CH_CLAP, n(C, 4), CLAP, 36);
                 }
@@ -309,8 +309,8 @@ fn pattern(bars: &[Bar; 4], l: Layers) -> Pattern {
             let (pc, oct) = toms[k];
             put(&mut p, row, CH_TOM, n(pc, oct), TOM, 40 + k as u8 * 2);
         }
-        put(&mut p, 48, CH_KICK, n(C, 3), KICK, 54);
-        put(&mut p, 60, CH_SNARE, n(C, 4), SNARE, 52);
+        put(&mut p, 48, CH_KICK, n(C, 3), KICK, 46);
+        put(&mut p, 60, CH_SNARE, n(E, 4), SNARE, 64);
     }
     p
 }
@@ -352,9 +352,9 @@ pub fn demo_song() -> Song {
             classic::cs_glide_lead(),
             classic::juno_lead(),
             classic::dx_tubular_bells(),
-            presets::kick(),
-            presets::gated_snare(),
-            presets::hihat(),
+            machines::simmons_kick(),
+            machines::simmons_snare(),
+            machines::linn_hat(),
             fac::clap(),
             fac::simmons_tom(),
             fac::crash_909(),
