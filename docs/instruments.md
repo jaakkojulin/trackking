@@ -4,6 +4,12 @@ Each song has up to 99 instrument slots. Edit them in **F3**; play the piano key
 current one. Every instrument has a volume, panning, transpose, new-note action, and **delay** and
 **reverb** sends (see [effects](effects.md)).
 
+**Glide** and **Legato** make an instrument play like a monophonic synth. With Glide set, each
+new note on a channel slides from the channel's previous note, taking that many seconds. With
+Legato on, a new note that arrives while the previous one still sounds only changes the pitch
+(sliding if Glide is set) and the envelopes carry on: TB-303 slides, or 808 bass glides. A note
+after a note-off starts afresh. `Gxx` portamento works as before.
+
 ## Instrument types
 
 ### Sample

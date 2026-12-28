@@ -656,6 +656,61 @@ mod tests {
         s
     }
 
+    /// Two notes four rows apart on one channel, rendered with the voice recorder.
+    fn record_glide(glide: f32, legato: bool) -> Vec<record::VoiceRec> {
+        let mut s = Song::new();
+        s.instruments[0].glide = glide;
+        s.instruments[0].legato = legato;
+        s.orders = vec![0, crate::song::ORDER_END];
+        let p = s.pattern_mut(0);
+        for (row, note) in [(0, 61), (4, 68)] {
+            *p.cell_mut(row, 0).unwrap() = Cell {
+                note,
+                instrument: 1,
+                ..Default::default()
+            };
+        }
+        *p.cell_mut(8, 0).unwrap() = Cell {
+            effect: 3,
+            ..Default::default()
+        };
+        let mut e = Engine::new(Arc::new(s), 48000.0);
+        e.recorder = Some(Box::default());
+        e.stop_at_end = true;
+        e.play(PlayMode::Song, 0, 0);
+        let mut buf = vec![0.0; 2 * 256];
+        while !e.ended {
+            e.render(&mut buf);
+        }
+        e.recorder.take().unwrap().voices
+    }
+
+    #[test]
+    fn glide_and_legato() {
+        // no glide: two voices, the second starts on its own note
+        let v = record_glide(0.0, false);
+        assert_eq!(v.len(), 2);
+        assert_eq!(v[1].points[0].pitch, 67.0);
+        // glide: the second voice starts at the first's pitch and slides up over ~0.1 s
+        let v = record_glide(0.1, false);
+        assert_eq!(v.len(), 2);
+        let p: Vec<f32> = v[1].points.iter().map(|p| p.pitch).collect();
+        assert!((p[0] - 60.0).abs() < 0.2, "{p:?}");
+        assert!(p.windows(2).all(|w| w[1] >= w[0]) && *p.last().unwrap() == 67.0);
+        let done = v[1].points.iter().find(|p| p.pitch == 67.0).unwrap().frame - v[1].start;
+        assert!((4300..5300).contains(&done), "slide took {done} frames");
+        // legato: one voice, never released between the notes, sliding to the new pitch
+        let v = record_glide(0.1, true);
+        assert_eq!(v.len(), 1, "legato keeps the voice");
+        let p: Vec<f32> = v[0].points.iter().map(|p| p.pitch).collect();
+        assert!(p.contains(&60.0) && p.contains(&67.0));
+        assert!(p.iter().any(|x| *x > 61.0 && *x < 66.0), "slides: {p:?}");
+        // legato without glide: an instant pitch change, still one voice
+        let v = record_glide(0.0, true);
+        assert_eq!(v.len(), 1);
+        assert!(!v[0].points.iter().any(|p| p.pitch > 60.5 && p.pitch < 66.5));
+    }
+
     #[test]
     fn row_timing_matches_tempo() {
         // 125 BPM, speed 6: tick = 2.5/125 s = 20ms, row = 120ms

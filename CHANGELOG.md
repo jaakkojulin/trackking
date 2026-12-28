@@ -15,6 +15,9 @@ the new version's, and the GitHub release takes its notes from it.
   hold. "LFO sync" sets the LFO's length as a note value at the song tempo (1/32 to 4 bars,
   dotted and triplet too); "LFO retrig" Off makes the LFO follow the song position instead of
   restarting with each note; "LFO > amp" gives tremolo and trance gates. All export to Csound.
+- "Glide" and "Legato" for every instrument: new notes slide from the channel's previous note,
+  and with legato a note that overlaps the previous one changes pitch without restarting the
+  envelopes, for TB-303 slides and 808 glides.
 
 ### Changed
 

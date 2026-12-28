@@ -283,6 +283,36 @@ impl Engine {
     }
 
     fn trigger(&mut self, ch: usize, midi: u8, offset: usize) {
+        let (glide, legato) = self
+            .song
+            .instrument(self.chans[ch].inst)
+            .map_or((0.0, false), |i| (i.glide, i.legato));
+        let prev = self.chans[ch].voice;
+        // where a glide starts: what the previous voice sounds now (mid-slide included)
+        let from = prev.map(|v| {
+            let pv = &self.voices[v];
+            let left = if pv.active && pv.channel == ch {
+                pv.glide
+            } else {
+                0.0
+            };
+            self.chans[ch].pitch + left - midi as f32
+        });
+        if legato
+            && let Some(v) = prev
+            && self.voices[v].active
+            && !self.voices[v].released
+            && !self.voices[v].killing
+            && self.voices[v].inst == self.chans[ch].inst
+        {
+            // legato: the sounding voice changes pitch; envelopes carry on
+            self.voices[v].glide_from(from.unwrap_or(0.0), glide);
+            let st = &mut self.chans[ch];
+            st.pitch = midi as f32;
+            st.porta_target = midi as f32;
+            st.vib_phase = 0.0;
+            return;
+        }
         // new-note action for the previous voice
         if let Some(old) = self.chans[ch].voice.take() {
             let nna = self
@@ -301,6 +331,11 @@ impl Engine {
         let velocity = st.vol as f32 / 64.0;
         if let Some(v) = self.start_voice(st.inst, ch, midi, velocity, offset) {
             self.chans[ch].voice = Some(v);
+            if glide > 0.0
+                && let Some(from) = from
+            {
+                self.voices[v].glide_from(from, glide);
+            }
         }
         let st = &mut self.chans[ch];
         st.pitch = midi as f32;

@@ -49,6 +49,9 @@ pub struct Voice {
     /// tracker-side gain (cell vol × channel vol × global) and pan, applied with ramps
     pub gain: f32,
     pub pan: f32,
+    /// Glide: semitones still to slide (added to `pitch`) and the slide speed in semitones/s.
+    pub glide: f32,
+    pub glide_rate: f32,
     /// Filter cutoff offset in octaves from the Zxx effect.
     pub cutoff_oct: f32,
     pub cur_l: f32,
@@ -307,8 +310,43 @@ impl Voice {
     }
 
     /// Render into stereo buffers (overwrites). Returns false when the voice has finished.
+    /// Starts a slide from `from` semitones away towards the note, taking `secs`.
+    pub fn glide_from(&mut self, from: f32, secs: f32) {
+        self.glide = if secs > 0.0 { from } else { 0.0 };
+        self.glide_rate = self.glide.abs() / secs.max(1e-4);
+    }
+
+    /// The pitch this block sounds at: the note plus what remains of a glide.
+    pub fn sounding_pitch(&self) -> f32 {
+        self.pitch + self.glide
+    }
+
     pub fn render(&mut self, inst: &Instrument, sr: f32, l: &mut [f32], r: &mut [f32]) -> bool {
         let n = l.len().min(BLOCK);
+        // glide: the whole block sounds at one pitch, then the slide moves on
+        let note = self.pitch;
+        self.pitch += self.glide;
+        let alive = self.render_kind(inst, sr, n, l, r);
+        self.pitch = note;
+        if self.glide != 0.0 {
+            let step = self.glide_rate * n as f32 / sr;
+            self.glide = if self.glide.abs() <= step {
+                0.0
+            } else {
+                self.glide - step * self.glide.signum()
+            };
+        }
+        alive
+    }
+
+    fn render_kind(
+        &mut self,
+        inst: &Instrument,
+        sr: f32,
+        n: usize,
+        l: &mut [f32],
+        r: &mut [f32],
+    ) -> bool {
         let alive = match &inst.kind {
             InstrumentKind::Sample(s) => self.render_sample(s, sr, &mut l[..n], &mut r[..n]),
             InstrumentKind::Analog(a) => self.render_analog(a, sr, &mut l[..n], &mut r[..n]),

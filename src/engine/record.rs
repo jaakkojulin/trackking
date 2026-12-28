@@ -90,7 +90,7 @@ impl Recorder {
         }
         let p = Point {
             frame: self.frame,
-            pitch: v.pitch,
+            pitch: v.sounding_pitch(),
             gain_l,
             gain_r,
             cutoff_oct: v.cutoff_oct,

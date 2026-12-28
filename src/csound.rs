@@ -1559,6 +1559,44 @@ mod tests {
         assert!(worst < 1.0, "LFO differs by {worst:.2} dB");
     }
 
+    /// Glide and legato reach Csound as pitch automation.
+    #[test]
+    #[ignore]
+    fn glide_and_legato_sound_the_same_in_csound() {
+        if !csound_available() {
+            eprintln!("csound not found; skipping");
+            return;
+        }
+        let dir = std::env::temp_dir().join(format!("tkk-csound-glide-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        for (k, base) in [
+            crate::instrument::presets::analog_lead(),
+            crate::instrument::presets::fm_bass(),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            for legato in [false, true] {
+                let inst = Instrument {
+                    glide: 0.15,
+                    legato,
+                    nna: crate::instrument::Nna::Cut,
+                    ..base.clone()
+                };
+                let tag = format!("glide{k}-{legato}");
+                let (x, y) = both(song_for(inst), &dir, &tag);
+                let (px, py) = (profile(&x), profile(&y));
+                let d: Vec<f32> = (0..3).map(|i| py[i] - px[i]).collect();
+                println!(
+                    "{tag}: level {:+.2} low {:+.2} high {:+.2}",
+                    d[0], d[1], d[2]
+                );
+                assert!(d.iter().all(|v| v.abs() < 1.0), "{tag}: {d:?}");
+            }
+        }
+        std::fs::remove_dir_all(dir).ok();
+    }
+
     /// All 40 FM algorithms, with feedback, through the engine and through Csound.
     #[test]
     #[ignore]

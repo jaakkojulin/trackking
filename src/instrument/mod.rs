@@ -45,6 +45,11 @@ pub struct Instrument {
     /// Send levels to the song's delay and reverb (0..1).
     pub delay_send: f32,
     pub reverb_send: f32,
+    /// Seconds for a new note to slide from the channel's previous note (0 = off).
+    pub glide: f32,
+    /// A new note while the previous one still sounds only changes the pitch (gliding if
+    /// `glide` is set), without restarting the envelopes: TB-303 slides, 808 glides.
+    pub legato: bool,
     pub kind: InstrumentKind,
 }
 
@@ -58,6 +63,8 @@ impl Default for Instrument {
             transpose: 0,
             delay_send: 0.0,
             reverb_send: 0.0,
+            glide: 0.0,
+            legato: false,
             kind: InstrumentKind::Empty,
         }
     }

@@ -147,11 +147,23 @@ fn common() -> Vec<ParamDef> {
             get: |i| i.reverb_send,
             set: |i, v| i.reverb_send = v,
         },
+        ParamDef {
+            label: "Glide",
+            kind: lin(0.0, 2.0, 0.005, "s"),
+            get: |i| i.glide,
+            set: |i, v| i.glide = v,
+        },
+        ParamDef {
+            label: "Legato",
+            kind: ParamKind::Enum(&OFF_ON),
+            get: |i| i.legato as u8 as f32,
+            set: |i, v| i.legato = v >= 0.5,
+        },
     ]
 }
 
 /// Number of parameters shared by every instrument type (they come first).
-pub const COMMON_LEN: usize = 7;
+pub const COMMON_LEN: usize = 9;
 /// FM: common params, then algorithm and feedback, then 8 per operator (six operators).
 pub const FM_OP_START: usize = COMMON_LEN + 2;
 
