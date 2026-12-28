@@ -113,7 +113,7 @@ Some presets appear in more than one category: the **Sounds** categories also li
 the synth styles and genre sets by instrument type, so DX Grand is under Keys as well as
 DX7 Style, and Moog Bass under Bass as well as Minimoog Style.
 
-The 300 or so factory presets are in these groups:
+The factory presets are in these groups:
 
 - **Sounds**: Keys, Bass, Leads, Pads & Strings, Brass & Winds, Bells & Mallets, Orchestral
   (violins, cellos, contrabasses, pizzicato, harpsichord, French horns, trumpets, and concert
