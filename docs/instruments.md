@@ -130,6 +130,11 @@ The 300 or so factory presets are in these groups:
     notes on the same snare, softly), hat, ride, a clean Liquid Sub that glides, the Reese
     Bass, an Atmosphere Pad and Rain.
   - **Electro**: robot voices, a vocoder-style choir, electro kit and bass.
+  - **Dubstep**: 2008–10 UK dubstep: a deep, tight kick, a big snare for beat three, a crisp
+    hat and a rim for the shuffle, three wobble basses whose filter LFO is synced to the tempo
+    (Wobble 1/4, 1/8 and 1/8T: switch between them to write the rhythm; they glide between
+    notes), a gliding Dubstep Sub and a Dark Pad; the Dub Siren, Dub Chord and 2600 Laser
+    Sweep are listed here too.
   - **EBM & Industrial**: late-80s body music: a stomping EBM Kick, an EBM Snare and EBM Hat
     and an Anvil (tuned by the note) through the bitcrusher, a crushed Noise Burst, a Barked
     Voice (Zxx picks the vowel: Z40 A, Z50 E, Z60 I, Z70 O, Z80 U), a Steel Stab for the

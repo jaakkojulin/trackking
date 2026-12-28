@@ -11,6 +11,11 @@ the new version's, and the GitHub release takes its notes from it.
 
 ### Added
 
+- Dubstep presets after 2008–10 UK dubstep (a deep kick, a big snare, hat and rim, three wobble
+  basses synced to quarters, eighths and eighth triplets, a gliding sub and a dark pad; the dub
+  siren, dub chord and 2600 laser sweep are listed there too), and a new example song,
+  "Undertow": half-time dubstep at 140 BPM in G minor, a wobble riff written by switching
+  between the three wobbles, a sub ducked by the kick, and a half-step breakdown.
 - Ambient presets after late-70s and 80s generative ambient (a soft Tape Bell for loops, a Glass
   Shimmer, a self-moving Drift Pad, a Deep Drone, Wind, a Felt Pluck; the Wavestation Style
   pads, D-50 bells and ARP 2600 chatter are listed there too), and a new example song,

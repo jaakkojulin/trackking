@@ -46,6 +46,8 @@ pub mod tidallock;
 #[cfg(test)]
 pub mod underpass;
 #[cfg(test)]
+pub mod undertow;
+#[cfg(test)]
 pub mod warehouse303;
 #[cfg(test)]
 pub mod zeropage;
