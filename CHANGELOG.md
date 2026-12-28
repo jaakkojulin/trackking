@@ -30,6 +30,9 @@ the new version's, and the GitHub release takes its notes from it.
   stopping: tempo and sounding notes carry on.
 - Channels can be named ("Kick", "Lead"): Channel name in the song settings (F4), shown over
   the channel in the pattern editor.
+- Jungle presets after 1994 jungle (break kick, a pitchable break snare, hat, ride, skank, ragga
+  stab, dub siren, reverse cymbal), and a new example song, "Underpass": jungle at 165 BPM with
+  the break re-edited every bar, a dub sub-bass and a break that opens through the drum filter.
 - Zxx filters drum instruments: below Z40 a low-pass closes over the whole drum (Z00 is about
   280 Hz), for muffled breaks that open up. Exports to Csound. A song that already put Zxx below
   Z40 on a drum channel, where it used to do nothing, now hears the filter.

@@ -40,6 +40,7 @@ pub const GROUPS: [(&str, &[&str]); 5] = [
             "Happy Hardcore",
             "House",
             "Italo Dance",
+            "Jungle",
             "Rave",
             "Techno",
             "Trance",
@@ -183,6 +184,7 @@ pub const ALSO: &[(&str, &[&str])] = &[
     ),
     ("Percussion", &["Concert Timpani"]),
     ("Rave", &["Reese Bass"]),
+    ("Jungle", &["Liquid Sub", "Atmosphere Pad", "Reese Bass"]),
 ];
 
 /// Indices into `lib` of the presets shown in `category`: its own, then those listed in `ALSO`.
@@ -2605,6 +2607,19 @@ pub fn factory() -> Vec<Preset> {
             ],
         ),
         (
+            "Jungle",
+            vec![
+                super::jungle::kick(),
+                super::jungle::snare(),
+                super::jungle::hat(),
+                super::jungle::ride(),
+                super::jungle::skank(),
+                super::jungle::ragga_stab(),
+                super::jungle::siren(),
+                super::jungle::reverse_cymbal(),
+            ],
+        ),
+        (
             "Happy Hardcore",
             vec![
                 super::hardcore::kick(),
@@ -3008,6 +3023,9 @@ fn default_sends(category: &str, i: &mut Instrument) {
         ("Drum & Bass", "Atmosphere Pad" | "Rain") => (0.0, 0.5),
         ("Drum & Bass", "DnB Snare" | "DnB Ride") => (0.05, 0.2),
         ("Drum & Bass", "Reese Bass") => (0.0, 0.15),
+        ("Jungle", "Skank" | "Ragga Stab" | "Dub Siren") => (0.35, 0.3),
+        ("Jungle", "Break Snare" | "Break Ride" | "Reverse Cymbal") => (0.05, 0.25),
+        ("Jungle", _) => (0.0, 0.05),
         ("Drum & Bass", _) => (0.0, 0.05),
         ("Trance", "Trance Pluck" | "Trance Gate") => (0.3, 0.25),
         ("Trance", "Trance Strings" | "Trance Riser" | "Trance Downlifter") => (0.0, 0.45),

@@ -150,6 +150,7 @@ pub fn examples() -> Vec<(&'static str, super::Song)> {
         ("basementhours", super::basementhours::demo_song()),
         ("lucent", super::lucent::demo_song()),
         ("tidallock", super::tidallock::demo_song()),
+        ("underpass", super::underpass::demo_song()),
     ]
 }
 

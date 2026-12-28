@@ -135,6 +135,10 @@ The 300 or so factory presets are in these groups:
   - **Italo Dance**: a round kick, clap, offbeat open hat and shaker, an octave-bouncing bass,
     a hollow chorused lead made for long echoes, a pluck for arpeggios, a soft pad, the
     "Italo Vox" formant voice, and a falling noise sweep.
+  - **Jungle**: 1994 jungle: the hits of a funk break to chop (Break Kick, a Break Snare tuned
+    by the note for pitched-up chops, Break Hat, Break Ride), a reggae Skank, a Ragga Stab, a
+    Dub Siren and a Reverse Cymbal; the Liquid Sub, Atmosphere Pad and Reese Bass are listed
+    here too.
   - **Rave**: hoover, rave stab, reese bass, Eurodance lead, gabber kick.
   - **Techno**: acid lines, dub chord, bleep, sine sub, Detroit strings, minimal click.
   - **Trance**: late-90s uplifting trance: punchy kick, clap, a snare for Qxx rolls, hats,

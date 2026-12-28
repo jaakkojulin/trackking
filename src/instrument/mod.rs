@@ -9,6 +9,7 @@ pub mod factory;
 pub mod hardcore;
 pub mod house;
 pub mod italo;
+pub mod jungle;
 pub mod library;
 pub mod machines;
 pub mod orchestral;
