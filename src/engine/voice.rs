@@ -118,6 +118,8 @@ struct DrumState {
     /// noise band-pass and metal high-pass filter states
     bp: [f32; 2],
     hp: [f32; 2],
+    /// Zxx low-pass state (frozen while the filter is open)
+    lp: [f32; 2],
     click_noise: u32,
 }
 
@@ -792,6 +794,8 @@ impl Voice {
         };
         let bp = coef(d.noise_freq, d.noise_k());
         let hp = coef(d.metal_hpf, std::f32::consts::SQRT_2);
+        let lp = crate::instrument::drum::drum_z_cutoff(self.cutoff_oct)
+            .map(|fc| coef(fc, std::f32::consts::SQRT_2));
         let vel = 1.0 - d.vel_sens + d.vel_sens * self.velocity;
         let drive = 1.0 + d.drive * 4.0;
         let drive_norm = 1.0 / drive.tanh();
@@ -849,6 +853,9 @@ impl Voice {
                     && choke_rate > 0.0
                 {
                     v *= (-choke_rate * (k - r as f32).max(0.0)).exp();
+                }
+                if let Some(c) = lp {
+                    v = svf(&mut st.lp, v, c).0;
                 }
                 *y = v * vel * 0.5;
                 st.n += 1;
@@ -995,6 +1002,46 @@ mod tests {
         assert!(changes.windows(2).all(|w| w[1] - w[0] >= 12), "{changes:?}");
         // defaults leave the sound alone
         assert!(presets::analog_pad().crush(sr).is_none());
+    }
+
+    #[test]
+    fn zxx_closes_a_low_pass_on_drums() {
+        let sr = 48000.0;
+        let inst = crate::instrument::house::clap();
+        assert!(matches!(inst.kind, InstrumentKind::Drum(_)));
+        let render = |oct: f32| {
+            let mut v = Voice::default();
+            v.start(1, &inst, 0, 60.0, 1.0, 1);
+            v.cutoff_oct = oct;
+            let (mut l, mut r) = ([0.0; BLOCK], [0.0; BLOCK]);
+            let mut out = Vec::new();
+            for _ in 0..60 {
+                v.render(&inst, sr, &mut l, &mut r);
+                out.extend_from_slice(&l);
+            }
+            out
+        };
+        // energy, and energy of the first difference (weighted towards the highs)
+        let measure = |x: &[f32]| {
+            let e: f32 = x.iter().map(|v| v * v).sum();
+            let h: f32 = x.windows(2).map(|w| (w[1] - w[0]).powi(2)).sum();
+            (e, h)
+        };
+        let open = render(0.0);
+        let mut plain = Voice::default();
+        plain.start(1, &inst, 0, 60.0, 1.0, 1);
+        let (mut l, mut r) = ([0.0; BLOCK], [0.0; BLOCK]);
+        let mut reference = Vec::new();
+        for _ in 0..60 {
+            plain.render(&inst, sr, &mut l, &mut r);
+            reference.extend_from_slice(&l);
+        }
+        assert_eq!(open, reference, "Z40 leaves a drum alone");
+        let (eo, ho) = measure(&open);
+        let (eh, hh) = measure(&render(-2.0));
+        let (ec, hc) = measure(&render(-4.0));
+        assert!(hh < ho * 0.5 && hc < hh * 0.1, "highs: {ho} {hh} {hc}");
+        assert!(ec < eh && eh < eo && ec > 0.0, "level: {eo} {eh} {ec}");
     }
 
     #[test]

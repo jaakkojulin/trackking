@@ -28,6 +28,9 @@ the new version's, and the GitHub release takes its notes from it.
   swing") and can sit behind the beat ("Channel lag", up to 30 ms). Exports to Csound.
 - Ctrl-→ and Ctrl-← (or } and {) skip to the next or previous order while the song plays, without
   stopping: tempo and sounding notes carry on.
+- Zxx filters drum instruments: below Z40 a low-pass closes over the whole drum (Z00 is about
+  280 Hz), for muffled breaks that open up. Exports to Csound. A song that already put Zxx below
+  Z40 on a drum channel, where it used to do nothing, now hears the filter.
 - Trance presets after late-90s uplifting trance (kick, clap, roll snare, hats, crash, rolling
   bass, Trance Gate pad, strings, riser, downlifter; Trance Pluck moves here from Techno), and a
   new example song, "Lucent": trance at 138 BPM with JP-8000 Style supersaws, an anthem melody,

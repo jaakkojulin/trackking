@@ -65,7 +65,7 @@ const RIGHT: &[(&str, &str)] = &[
         "ChVol · Offset · Retrig · Tempo · GVol · Pan",
     ),
     ("SCx SDx SEx S8x", "Cut · Delay · Row delay · Pan"),
-    ("Zxx", "Filter cutoff / vowel offset (Z40 = neutral)"),
+    ("Zxx", "Filter cutoff / vowel; drums: low-pass < Z40"),
 ];
 
 pub fn draw(buf: &mut Buffer, app: &App, area: Rect) {

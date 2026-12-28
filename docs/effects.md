@@ -31,6 +31,10 @@ Impulse Tracker style: one effect letter and a two-digit hex parameter per cell.
 `Z10` step moves one vowel instead (with the instrument's vowel at A: `Z40` A, `Z50` E, `Z60` I,
 `Z70` O, `Z80` U), so a robot voice can "speak".
 
+On a drum instrument, `Zxx` below `Z40` closes a low-pass over the whole drum, from fully open at
+`Z40` through about 6 kHz at `Z30` and 2 kHz at `Z20` down to about 280 Hz at `Z00`: a break heard
+from the next room, opening up as the Z values climb. `Z40` and above leave the drum alone.
+
 To gate a note longer than one row, put a note cut (`1`) on a later row; `SCx` only cuts within
 its own row.
 

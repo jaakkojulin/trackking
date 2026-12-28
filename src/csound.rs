@@ -921,6 +921,14 @@ fn drum(d: &Drum, sr: f32) -> String {
             rate(d.choke)
         );
     }
+    // Zxx: a low-pass below Z40, its state held while open, as in the engine
+    let _ = writeln!(
+        s,
+        "  if kcut < 0 then\n    ay zdf_2pole ay, limit({} * 2 ^ ({} * kcut), 20, {}), 0.7071067811865476, 0\n  endif",
+        n(crate::instrument::drum::DRUM_Z_OPEN),
+        n(crate::instrument::drum::DRUM_Z_SLOPE),
+        n(nyq)
+    );
     s.push_str("  aL = ay * ivel * 0.5\n  aR = aL\n");
     s
 }
@@ -1660,6 +1668,72 @@ mod tests {
                     d[0], d[1], d[2]
                 );
                 assert!(d.iter().all(|v| v.abs() < 1.0), "{tag}: {d:?}");
+            }
+        }
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    /// Zxx filtering drums: open, half-closed, closed, and closing while a hit rings.
+    #[test]
+    #[ignore]
+    fn drum_filter_sounds_the_same_in_csound() {
+        if !csound_available() {
+            eprintln!("csound not found; skipping");
+            return;
+        }
+        let dir = std::env::temp_dir().join(format!("tkk-csound-dz-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let insts = [
+            crate::instrument::house::conga(),
+            crate::instrument::house::open_hat(),
+            crate::instrument::house::hat(),
+        ];
+        for (k, inst) in insts.into_iter().enumerate() {
+            assert!(matches!(inst.kind, InstrumentKind::Drum(_)));
+            for (tag, zs) in [
+                ("open", [0x40, 0x40]),
+                ("half", [0x20, 0x20]),
+                ("shut", [0x00, 0x00]),
+                ("move", [0x40, 0x08]),
+            ] {
+                let mut s = Song::new();
+                s.instruments = vec![inst.clone()];
+                s.orders = vec![0, ORDER_END];
+                let p = s.pattern_mut(0);
+                for row in [0, 12] {
+                    *p.cell_mut(row, 0).unwrap() = Cell {
+                        note: 60,
+                        instrument: 1,
+                        effect: 26,
+                        param: zs[0],
+                        ..Default::default()
+                    };
+                    // the second value arrives two rows into the hit
+                    *p.cell_mut(row + 2, 0).unwrap() = Cell {
+                        effect: 26,
+                        param: zs[1],
+                        ..Default::default()
+                    };
+                }
+                *p.cell_mut(24, 0).unwrap() = Cell {
+                    effect: 3,
+                    ..Default::default()
+                };
+                let tag = format!("dz{k}-{tag}");
+                let (x, y) = both(s, &dir, &tag);
+                let (px, py) = (profile(&x), profile(&y));
+                let d: Vec<f32> = (0..3).map(|i| py[i] - px[i]).collect();
+                println!(
+                    "{tag}: level {:+.2} low {:+.2} high {:+.2}   ({:.1} dB)",
+                    d[0], d[1], d[2], px[0]
+                );
+                if px[0] > -60.0 {
+                    assert!(d.iter().all(|v| v.abs() < 0.75), "{tag}: {d:?}");
+                } else {
+                    // closed down to a whisper of filtered noise: the two noise sources
+                    // differ, so only the level is compared
+                    assert!(d[0].abs() < 2.0, "{tag}: {d:?}");
+                }
             }
         }
         std::fs::remove_dir_all(dir).ok();

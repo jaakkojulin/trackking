@@ -13,6 +13,16 @@ use serde::{Deserialize, Serialize};
 /// The metal bank's frequency ratios: the six-oscillator cymbal of classic drum machines.
 pub const METAL_RATIOS: [f32; 6] = [1.0, 1.483, 1.8, 2.546, 2.63, 3.897];
 /// The click's decay time constant in seconds.
+/// Zxx on a drum: below Z40 a low-pass closes from `DRUM_Z_OPEN` Hz, `DRUM_Z_SLOPE` octaves
+/// per Zxx octave (Z00 is about 280 Hz); Z40 and above leave the drum unfiltered.
+pub const DRUM_Z_OPEN: f32 = 18000.0;
+pub const DRUM_Z_SLOPE: f32 = 1.5;
+
+/// The drum low-pass cutoff for a Zxx offset in octaves, or None when it is open.
+pub fn drum_z_cutoff(oct: f32) -> Option<f32> {
+    (oct < 0.0).then(|| DRUM_Z_OPEN * (DRUM_Z_SLOPE * oct).exp2())
+}
+
 pub const CLICK_TAU: f32 = 0.0015;
 /// ln(1000): an envelope `exp(-DECAY_60DB * t / decay)` is 60 dB down at `decay`.
 pub const DECAY_60DB: f32 = 6.907_755;
