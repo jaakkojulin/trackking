@@ -42,6 +42,7 @@ pub const GROUPS: [(&str, &[&str]); 5] = [
             "Italo Dance",
             "Jungle",
             "Rave",
+            "Synthwave",
             "Techno",
             "Trance",
         ],
@@ -185,6 +186,24 @@ pub const ALSO: &[(&str, &[&str])] = &[
     ("Percussion", &["Concert Timpani"]),
     ("Rave", &["Reese Bass"]),
     ("Jungle", &["Liquid Sub", "Atmosphere Pad", "Reese Bass"]),
+    (
+        "Synthwave",
+        &[
+            "Linn Kick",
+            "Linn Gated Snare",
+            "Linn Hat",
+            "Linn Open Hat",
+            "Linn Tambourine",
+            "101 Sub Bass",
+            "Juno Arp",
+            "Juno Strings",
+            "Polysynth Brass",
+            "Night Lead",
+            "Anthem Guitar",
+            "D50 Fantasia",
+            "D50 Breath Pad",
+        ],
+    ),
 ];
 
 /// Indices into `lib` of the presets shown in `category`: its own, then those listed in `ALSO`.
@@ -2620,6 +2639,13 @@ pub fn factory() -> Vec<Preset> {
             ],
         ),
         (
+            "Synthwave",
+            vec![
+                super::synthwave::outrun_lead(),
+                super::synthwave::electronic_tom(),
+            ],
+        ),
+        (
             "Happy Hardcore",
             vec![
                 super::hardcore::kick(),
@@ -3026,6 +3052,8 @@ fn default_sends(category: &str, i: &mut Instrument) {
         ("Jungle", "Skank" | "Ragga Stab" | "Dub Siren") => (0.35, 0.3),
         ("Jungle", "Break Snare" | "Break Ride" | "Reverse Cymbal") => (0.05, 0.25),
         ("Jungle", _) => (0.0, 0.05),
+        ("Synthwave", "Outrun Lead") => (0.3, 0.35),
+        ("Synthwave", _) => (0.0, 0.2),
         ("Drum & Bass", _) => (0.0, 0.05),
         ("Trance", "Trance Pluck" | "Trance Gate") => (0.3, 0.25),
         ("Trance", "Trance Strings" | "Trance Riser" | "Trance Downlifter") => (0.0, 0.45),

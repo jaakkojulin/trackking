@@ -5,6 +5,8 @@ pub mod basementhours;
 #[cfg(test)]
 pub mod biscaynenights;
 #[cfg(test)]
+pub mod chromehorizon;
+#[cfg(test)]
 pub mod cinematic1986;
 #[cfg(test)]
 pub mod demo;

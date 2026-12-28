@@ -131,6 +131,7 @@ pub(super) fn name_channels(s: &mut Song, names: &[(usize, &str)]) {
 pub fn examples() -> Vec<(&'static str, super::Song)> {
     vec![
         ("biscaynenights", super::biscaynenights::demo_song()),
+        ("chromehorizon", super::chromehorizon::demo_song()),
         ("cinematic1986", super::cinematic1986::demo_song()),
         ("warehouse303", super::warehouse303::demo_song()),
         ("neonrain", super::neonrain::demo_song()),

@@ -30,6 +30,10 @@ the new version's, and the GitHub release takes its notes from it.
   stopping: tempo and sounding notes carry on.
 - Channels can be named ("Kick", "Lead"): Channel name in the song settings (F4), shown over
   the channel in the pattern editor.
+- Synthwave presets: a bright, gliding Outrun Lead and an Electronic Tom, with the 80s sounds
+  the genre is built on listed there too (LinnDrum Style kit, SH-101 bass, Juno arp and
+  strings, D-50 bells, the Anthem Guitar), and a new example song, "Chrome Horizon": outrun
+  at 100 BPM with a pulsing octave bass, gated snare, tom fills and a guitar solo with bends.
 - Jungle presets after 1994 jungle (break kick, a pitchable break snare, hat, ride, skank, ragga
   stab, dub siren, reverse cymbal), and a new example song, "Underpass": jungle at 165 BPM with
   the break re-edited every bar, a dub sub-bass and a break that opens through the drum filter.

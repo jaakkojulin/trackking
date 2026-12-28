@@ -140,6 +140,10 @@ The 300 or so factory presets are in these groups:
     Dub Siren and a Reverse Cymbal; the Liquid Sub, Atmosphere Pad and Reese Bass are listed
     here too.
   - **Rave**: hoover, rave stab, reese bass, Eurodance lead, gabber kick.
+  - **Synthwave**: 2010s outrun: a bright, wide Outrun Lead that glides between notes and an
+    Electronic Tom for fills, with the 80s sounds the genre is made of listed here too (the
+    LinnDrum Style kit, 101 Sub Bass, Juno Arp and Strings, Polysynth Brass, Night Lead,
+    Anthem Guitar, D-50 Fantasia and Breath Pad).
   - **Techno**: acid lines, dub chord, bleep, sine sub, Detroit strings, minimal click.
   - **Trance**: late-90s uplifting trance: punchy kick, clap, a snare for Qxx rolls, hats,
     offbeat open hat, crash, a rolling offbeat bass, a Trance Gate pad chopped on the beat

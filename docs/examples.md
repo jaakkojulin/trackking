@@ -7,6 +7,7 @@ from the factory presets, so it doubles as a tour of the sounds.
 |---|---|
 | `basementhours.tkk` | Late-80s deep house at 124 BPM on the House presets: swung hats and congas, minor-ninth piano stabs on the offbeats, strings breathing with the kick, a small M1-style piano hook and a TB-303-style acid line |
 | `biscaynenights.tkk` | Mid-80s TV crime-drama score: gated drums, FM bass, a lead that bends like a guitar |
+| `chromehorizon.tkk` | Outrun synthwave at 100 BPM on the Synthwave presets: LinnDrum Style kit with a gated snare and electronic tom fills, an SH-101 Style bass pulsing in octaves, Juno arpeggio and strings, a gliding Outrun Lead theme, D-50 Style bells in the bridge, and a guitar solo bent in with Gxx |
 | `cinematic1986.tkk` | 1986 blockbuster: DX-style piano, gated drums, guitar-synth anthem with a key change |
 | `faultlines.tkk` | Early-80s prog rock in 7/8 and 3/4: OB-X style brass riff, Minimoog bass, Mono/Poly solo, rock kit |
 | `funkstille.tkk` | Slow 60s radio-play electronics on the Subharchord presets: undertone drone, interval signal, bells, formant choir |
