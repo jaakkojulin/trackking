@@ -32,6 +32,7 @@ the new version's, and the GitHub release takes its notes from it.
 - "Warehouse 303" plays its acid line on the TB-303 Style presets (303 Squelch, the 303
   Distorted in the drops), sliding the way a 303 does, and the kick now ducks the chords,
   stabs, hoover and sub.
+- "Cinematic 1986" plays its drums on the LinnDrum Style kit (gated snare, tuned toms).
 
 ## [0.2.4] - 2026-12-28
 

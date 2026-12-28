@@ -1,6 +1,6 @@
 //! "Cinematic 1986": a slow, epic D-minor piece in the style of mid-80s blockbuster scores.
 //! A DX7-style electric piano with dotted-eighth echoes, swelling strings, tubular bells,
-//! gated snare and big toms, a gong, then heroic anthem sections led by an overdriven
+//! the LinnDrum Style kit with its gated snare and tuned toms, a gong, then heroic anthem sections led by an overdriven
 //! guitar-like synth with bends, and a lift up a whole step for the final anthem.
 //!
 //! Arrangement (64-row patterns, 4 bars each):
@@ -8,7 +8,7 @@
 
 use super::demo::{n, put, put_fx, release_idle_channels};
 use super::*;
-use crate::instrument::{classic, factory as fac, presets};
+use crate::instrument::{classic, factory as fac, machines, presets};
 
 const C: u8 = 0;
 const D: u8 = 2;
@@ -121,7 +121,7 @@ fn bells(p: &mut Pattern, chords: &[Chord; 4]) {
             CH_BELL,
             n(pc, 5),
             BELL,
-            if bar == 0 { 44 } else { 30 },
+            if bar == 0 { 64 } else { 48 },
         );
     }
 }
@@ -130,20 +130,19 @@ fn bells(p: &mut Pattern, chords: &[Chord; 4]) {
 fn drums(p: &mut Pattern) {
     for bar in 0..4 {
         let b = bar * 16;
-        put(p, b, CH_KICK, n(C, 3), KICK, 60);
-        put(p, b + 10, CH_KICK, n(C, 3), KICK, 46);
+        put(p, b, CH_KICK, n(C, 5), KICK, 60);
+        put(p, b + 10, CH_KICK, n(C, 5), KICK, 46);
         if bar == 3 {
-            put(p, b + 14, CH_KICK, n(C, 3), KICK, 40);
+            put(p, b + 14, CH_KICK, n(C, 5), KICK, 40);
         }
-        // gate: chop the snare's sustain after two rows
-        put(p, b + 8, CH_SNARE, n(D, 4), SNARE, 58);
-        put(p, b + 10, CH_SNARE, NOTE_CUT, 0, VOL_NONE);
+        // the Linn gated snare closes its own gate
+        put(p, b + 8, CH_SNARE, n(C, 5), SNARE, 44);
         for i in (0..16).step_by(2) {
             put(
                 p,
                 b + i,
                 CH_HAT,
-                n(C, 6),
+                n(C, 5),
                 HAT,
                 if i % 4 == 2 { 22 } else { 14 },
             );
@@ -154,12 +153,12 @@ fn drums(p: &mut Pattern) {
 /// Descending tom fill over the last bar's second half.
 fn tom_fill(p: &mut Pattern) {
     let fill = [
-        (56, A, 3, 50),
-        (58, F, 3, 52),
-        (60, D, 3, 56),
-        (61, C, 3, 50),
-        (62, A, 2, 60),
-        (63, A, 2, 44),
+        (56, A, 4, 50),
+        (58, F, 4, 52),
+        (60, D, 4, 56),
+        (61, C, 4, 50),
+        (62, A, 3, 60),
+        (63, A, 3, 44),
     ];
     for (row, pc, oct, vol) in fill {
         put(p, row, CH_TOM, n(pc, oct), TOM, vol);
@@ -371,11 +370,11 @@ pub fn demo_song() -> Song {
         presets::cinema_strings(),
         presets::sub_bass(),
         classic::dx_tubular_bells(),
-        presets::big_tom(),
-        presets::gated_snare(),
-        presets::kick(),
+        machines::linn_tom(),
+        machines::linn_gated_snare(),
+        machines::linn_kick(),
         presets::synth_brass(),
-        presets::hihat(),
+        machines::linn_hat(),
         fac::anthem_guitar(),
         fac::crash_909(),
         fac::gong(),
@@ -423,7 +422,7 @@ pub fn demo_song() -> Song {
     let mut p0 = Pattern::new(64, CHANNELS);
     piano_arps(&mut p0, &CHORDS);
     strings(&mut p0, &CHORDS, 30);
-    put(&mut p0, 0, CH_BELL, n(D, 5), BELL, 40);
+    put(&mut p0, 0, CH_BELL, n(D, 5), BELL, 60);
     put(&mut p0, 0, CH_GONG, n(D, 3), GONG, 52);
 
     // P1: build — bass, bells on every chord, tom fill into the beat
@@ -441,7 +440,7 @@ pub fn demo_song() -> Song {
     bass(&mut p2, &CHORDS);
     drums(&mut p2);
     brass_stabs(&mut p2, &CHORDS);
-    put(&mut p2, 0, CH_BELL, n(D, 5), BELL, 36);
+    put(&mut p2, 0, CH_BELL, n(D, 5), BELL, 56);
 
     // P3: theme — DX piano melody on top, tom fill at the end
     let mut p3 = p2.clone();
@@ -456,8 +455,8 @@ pub fn demo_song() -> Song {
 
     // P4: outro — strummed final Dm chord ringing out under strings and bell
     let mut p4 = Pattern::new(64, CHANNELS);
-    put(&mut p4, 0, CH_KICK, n(C, 3), KICK, 56);
-    put(&mut p4, 0, CH_TOM, n(D, 3), TOM, 40);
+    put(&mut p4, 0, CH_KICK, n(C, 5), KICK, 56);
+    put(&mut p4, 0, CH_TOM, n(D, 4), TOM, 40);
     put(&mut p4, 0, CH_BASS, n(D, 2), BASS, 56);
     for (k, &(pc, oct)) in CHORDS[0].strings.iter().enumerate() {
         put(&mut p4, 0, CH_STR + k, n(pc, oct), STRINGS, 44);
@@ -474,7 +473,7 @@ pub fn demo_song() -> Song {
             put_fx(&mut p4, 0, ch, b'S', 0xD0 | delay);
         }
     }
-    put(&mut p4, 0, CH_BELL, n(D, 5), BELL, 44);
+    put(&mut p4, 0, CH_BELL, n(D, 5), BELL, 64);
     put(&mut p4, 0, CH_GONG, n(D, 3), GONG, 56);
     put(&mut p4, 0, CH_CRASH, n(C, 5), CRASH, 44);
     put(&mut p4, 24, CH_MEL, n(A, 5), PIANO, 30);
@@ -494,7 +493,7 @@ pub fn demo_song() -> Song {
     put(&mut p7, 0, CH_GONG, n(D, 3), GONG, 40);
     // the last bar swells into the new key: a tom roll and a crash into P8
     for (k, row) in (48..64).step_by(2).enumerate() {
-        put(&mut p7, row, CH_TOM, n(A, 2), TOM, 30 + 4 * k as u8);
+        put(&mut p7, row, CH_TOM, n(A, 3), TOM, 30 + 4 * k as u8);
     }
     // P8, P9: the anthem again, a whole step higher; P10 the outro in the new key
     let p8 = transpose(anthem(&ANTHEM_A, LEAD_A, false), 2);
