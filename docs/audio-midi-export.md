@@ -44,7 +44,7 @@ Render it with `csound song.csd`; it writes `song.wav` at the chosen sample rate
 - The result sounds the same as Trackking's own export, but it isn't bit-identical: Csound's
   band-limited oscillators and its state-variable filter are close relatives of the engine's.
   The factory presets and example songs measure within about 0.7 dB of the engine, with the
-  same spectral balance.
+  same spectral balance; sounds driven by random sample & hold differ a little more.
 - Hard sync and audio-rate cross-modulation use simple (aliasing) oscillators, and MIDI Out
   instruments are left out.
 - Needs Csound 6.18 or newer (developed with Csound 7).

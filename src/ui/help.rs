@@ -11,7 +11,7 @@ const LEFT: &[(&str, &str)] = &[
     ("#", "Screens"),
     ("F1 F2 F3", "Help · Pattern · Instruments"),
     ("F4 / F11", "Order list & song settings"),
-    ("F12", "Audio & MIDI setup"),
+    ("F12", "Setup: themes, audio, MIDI"),
     ("#", "Transport"),
     ("F5 / ⇧F5", "Play song / from order cursor"),
     ("F6 / F7", "Play pattern / from cursor row"),

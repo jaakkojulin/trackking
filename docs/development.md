@@ -34,7 +34,9 @@ src/
   audio.rs     cpal output stream
   midi.rs      midir input/output and virtual ports
   export.rs    offline render to WAV / FLAC (shares the engine with playback)
+  csound.rs    export to a Csound .csd, and the tests comparing it with the engine
   config.rs    config folder and saved settings
+  main.rs      command line: open, render, convert, themes
 build.rs       stamps the git-describe version
 ```
 
