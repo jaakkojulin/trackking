@@ -9,6 +9,8 @@ the new version's, and the GitHub release takes its notes from it.
 
 ## [Unreleased]
 
+## [0.2.3] - 2026-12-28
+
 ### Added
 
 - SID Style presets after the Commodore 64's sound chip: pulse-width leads, sync and saw
@@ -104,7 +106,8 @@ without those settings.
 - First release: an Impulse Tracker style terminal tracker with sample, analog, FM and MIDI
   out instruments, an effects send bus, its own `.tkk` song format, and WAV and FLAC export.
 
-[Unreleased]: https://github.com/jaakkojulin/trackking/compare/v0.2.2...HEAD
+[Unreleased]: https://github.com/jaakkojulin/trackking/compare/v0.2.3...HEAD
+[0.2.3]: https://github.com/jaakkojulin/trackking/compare/v0.2.2...v0.2.3
 [0.2.2]: https://github.com/jaakkojulin/trackking/compare/v0.2.1...v0.2.2
 [0.2.1]: https://github.com/jaakkojulin/trackking/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/jaakkojulin/trackking/compare/v0.1.0...v0.2.0
