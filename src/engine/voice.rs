@@ -11,6 +11,8 @@ use crate::instrument::{
 
 pub const BLOCK: usize = 64;
 const SUB: usize = 16;
+/// Corner of the one-pole that smooths LFO → amplitude, so a square gate doesn't click.
+pub const AMP_LFO_SMOOTH_HZ: f32 = 150.0;
 /// Chorus delay-line length per channel: holds the longest sweep (5.35 ms) at 96 kHz.
 const CHORUS_LEN: usize = 1024;
 /// Chorus sweep, as on the Juno: centre delay and swing, in milliseconds.
@@ -71,7 +73,15 @@ pub struct Voice {
     noise: u32,
     /// filter state per channel (L, R) and stage: [ic1, ic2]
     filt: [[[f32; 2]; 2]; 2],
-    lfo_phase: f32,
+    /// LFO phase, 0..1 (the engine sets it at note start when the LFO doesn't retrigger)
+    pub lfo_phase: f32,
+    /// sample & hold level and its generator
+    lfo_held: f32,
+    lfo_rng: u32,
+    /// smoothed LFO → amplitude gain
+    lfo_gain: f32,
+    /// Length of a pattern row in seconds, for tempo-synced LFOs (set by the engine)
+    pub row_secs: f32,
     time: f32,
     /// phaser all-pass states per channel, feedback memory, sweep phase
     phaser: [[f32; 6]; 2],
@@ -233,7 +243,15 @@ impl Voice {
         age: u64,
     ) {
         let seed = self.noise;
+        let row_secs = self.row_secs;
         *self = Voice::default();
+        // 125 BPM at speed 6 until the engine says otherwise
+        self.row_secs = if row_secs > 0.0 { row_secs } else { 0.12 };
+        self.lfo_rng = 0x2545_F491 ^ (age as u32).wrapping_mul(2654435761);
+        if self.lfo_rng == 0 {
+            self.lfo_rng = 1;
+        }
+        self.lfo_held = xorshift(&mut self.lfo_rng);
         self.noise = if seed == 0 {
             0x9E37_79B9 ^ (age as u32).wrapping_mul(2654435761)
         } else {
@@ -459,6 +477,14 @@ impl Voice {
                 }
             }
         }
+        let lfo_hz = a.lfo_hz(self.row_secs);
+        let amp_lfo = a.lfo_amp.clamp(0.0, 1.0);
+        // one-pole smoothing of the LFO → amplitude gain (Csound's `tone` at 150 Hz)
+        let (g1, g2) = {
+            let b = 2.0 - (TAU * AMP_LFO_SMOOTH_HZ / sr).cos();
+            let c2 = b - (b * b - 1.0).sqrt();
+            (1.0 - c2, c2)
+        };
         let mut i = 0;
         while i < n {
             let end = (i + SUB).min(n);
@@ -490,11 +516,16 @@ impl Voice {
                 );
             }
             // control-rate values for this sub-block
-            let mut lfo = (self.lfo_phase * TAU).sin();
+            let mut lfo = a.lfo_shape.value(self.lfo_phase, self.lfo_held);
             if a.lfo_delay > 0.0 {
                 lfo *= (self.time / a.lfo_delay).min(1.0);
             }
-            wrap(&mut self.lfo_phase, a.lfo_rate * (end - i) as f32 / sr);
+            self.lfo_phase += lfo_hz * (end - i) as f32 / sr;
+            if self.lfo_phase >= 1.0 {
+                self.lfo_phase -= self.lfo_phase.floor();
+                self.lfo_held = xorshift(&mut self.lfo_rng);
+            }
+            let amp_target = 1.0 - amp_lfo * (1.0 - lfo) * 0.5;
             let pitch_env = a.pitch_env_amount * (-self.time / a.pitch_env_decay.max(0.001)).exp();
             let noise_gain = if a.noise_decay > 0.0 {
                 a.noise_level
@@ -638,7 +669,11 @@ impl Voice {
                     }
                     self.chorus_pos = (pos + 1) % CHORUS_LEN;
                 }
-                let amp = env[j] * vel * 0.5;
+                let mut amp = env[j] * vel * 0.5;
+                if amp_lfo > 0.0 {
+                    self.lfo_gain = g1 * amp_target + g2 * self.lfo_gain;
+                    amp *= self.lfo_gain;
+                }
                 l[j] = yl * amp;
                 r[j] = yr * amp;
             }
@@ -819,6 +854,59 @@ impl Voice {
 mod tests {
     use super::*;
     use crate::instrument::presets;
+    use crate::instrument::{Adsr, Analog};
+
+    /// RMS of a mono-summed analog voice over consecutive windows of `win` seconds.
+    fn window_rms(inst: &Instrument, row_secs: f32, win: f32, count: usize) -> Vec<f32> {
+        let sr = 48000.0;
+        let mut v = Voice {
+            row_secs,
+            ..Voice::default()
+        };
+        v.start(1, inst, 0, 60.0, 1.0, 1);
+        let per = (win * sr) as usize;
+        let (mut l, mut r) = ([0.0; BLOCK], [0.0; BLOCK]);
+        let mut out = Vec::new();
+        let (mut sum, mut got) = (0.0f32, 0usize);
+        while out.len() < count {
+            v.render(inst, sr, &mut l, &mut r);
+            for x in l {
+                sum += x * x;
+                got += 1;
+                if got == per {
+                    out.push((sum / per as f32).sqrt());
+                    (sum, got) = (0.0, 0);
+                }
+            }
+        }
+        out.truncate(count);
+        out
+    }
+
+    #[test]
+    fn synced_square_lfo_gates_on_the_row_grid() {
+        let gate = |sync: u8| {
+            let a = Analog {
+                lfo_shape: crate::instrument::LfoShape::Square,
+                lfo_sync: sync,
+                lfo_amp: 1.0,
+                amp_env: Adsr::new(0.001, 0.1, 1.0, 0.1),
+                ..Default::default()
+            };
+            Instrument::new("gate", InstrumentKind::Analog(a))
+        };
+        // 1/8 = two rows: open for the first row, shut for the second
+        let w = window_rms(&gate(6), 0.1, 0.1, 6);
+        for k in [0, 2, 4] {
+            assert!(w[k] > 5.0 * w[k + 1], "row {k} {w:?}");
+        }
+        // at half the row length the gate runs twice as fast
+        let w = window_rms(&gate(6), 0.05, 0.05, 4);
+        assert!(w[0] > 5.0 * w[1] && w[2] > 5.0 * w[3], "{w:?}");
+        // unsynced it runs at lfo_rate (5 Hz): open for 0.1 s, then shut
+        let w = window_rms(&gate(0), 0.5, 0.1, 2);
+        assert!(w[0] > 5.0 * w[1], "{w:?}");
+    }
 
     fn render_secs(inst: &Instrument, secs: f32) -> (f32, f32) {
         let sr = 48000.0;

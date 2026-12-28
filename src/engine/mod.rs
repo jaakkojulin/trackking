@@ -174,6 +174,10 @@ pub struct Engine {
     pub ended: bool,
     /// frames rendered since playback started (for the elapsed-time display)
     play_frames: u64,
+    /// Free-running clocks for LFOs that don't retrigger, while the song is stopped: rows (at
+    /// the current tempo) and seconds since the engine started.
+    clock_rows: f64,
+    clock_secs: f64,
     /// Offline export only: records every voice for score export.
     pub recorder: Option<Box<record::Recorder>>,
     visited: Vec<u64>,
@@ -221,6 +225,8 @@ impl Engine {
             stop_at_end: false,
             ended: false,
             play_frames: 0,
+            clock_rows: 0.0,
+            clock_secs: 0.0,
             recorder: None,
             visited: vec![0; 256 * 256 / 64 * 4],
             inbox: Vec::new(),
@@ -430,6 +436,25 @@ impl Engine {
         self.age += 1;
         let pitch = midi_note as f32 + inst.transpose as f32;
         self.voices[i].start(inst_no, inst, channel, pitch, velocity, self.age);
+        self.voices[i].row_secs = self.row_secs();
+        if let InstrumentKind::Analog(a) = &inst.kind
+            && !a.lfo_retrig
+        {
+            // follow the song: synced LFOs keep to the beat grid, all voices in step
+            let phase = if a.lfo_sync > 0 {
+                let rows = if self.seq.mode == PlayMode::Stopped {
+                    self.clock_rows
+                } else {
+                    let speed = self.seq.speed.max(1) as u32;
+                    self.seq.row as f64 + (self.seq.tick % speed) as f64 / speed as f64
+                };
+                let len = crate::instrument::LFO_SYNC[a.lfo_sync as usize % 15].1 as f64;
+                rows / len
+            } else {
+                self.clock_secs * a.lfo_rate as f64
+            };
+            self.voices[i].lfo_phase = phase.fract() as f32;
+        }
         self.voices[i].pos = offset as f64;
         self.voices[i].gain = inst.volume;
         self.voices[i].pan = inst.pan;
@@ -499,7 +524,15 @@ impl Engine {
         }
     }
 
+    /// Length of a pattern row in seconds at the current tempo and speed.
+    fn row_secs(&self) -> f32 {
+        self.seq.speed.max(1) as f32 * 2.5 / self.seq.tempo.max(32) as f32
+    }
+
     fn render_block(&mut self, n: usize) {
+        let row_secs = self.row_secs();
+        self.clock_secs += n as f64 / self.sr as f64;
+        self.clock_rows += n as f64 / (row_secs * self.sr) as f64;
         self.mix_l[..n].fill(0.0);
         self.mix_r[..n].fill(0.0);
         for b in self
@@ -519,6 +552,7 @@ impl Engine {
                 continue;
             };
             let v = &mut self.voices[i];
+            v.row_secs = row_secs;
             let ch = v.channel;
             let muted = ch < MAX_CHANNELS && song.channel_settings.get(ch).is_some_and(|c| c.mute);
             let g = if muted { 0.0 } else { v.gain };
@@ -564,7 +598,6 @@ impl Engine {
         }
         // send effect returns
         let fxs = &song.fx;
-        let row_secs = self.seq.speed.max(1) as f32 * 2.5 / self.seq.tempo.max(32) as f32;
         let delay_samples = fxs.delay_rows.max(0.01) * row_secs * self.sr;
         let [dl, dr] = &self.send_delay;
         self.delay.process(

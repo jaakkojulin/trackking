@@ -28,6 +28,9 @@ pub struct VoiceRec {
     pub start: u64,
     /// Sample start offset in frames (Oxx)
     pub offset: f64,
+    /// LFO phase at the start (0..1) and the row length then, in seconds (synced LFOs)
+    pub lfo_phase: f32,
+    pub row_secs: f32,
     /// Frame where the voice was released (note off, NNA off, end of song)
     pub release: Option<u64>,
     /// Frame where a fast de-click fade-out began (note cut, NNA cut)
@@ -67,6 +70,8 @@ impl Recorder {
                     age: v.age,
                     start: self.frame,
                     offset: v.pos,
+                    lfo_phase: v.lfo_phase,
+                    row_secs: v.row_secs,
                     release: None,
                     kill: None,
                     end: u64::MAX,

@@ -375,7 +375,41 @@ fn analog_params() -> Vec<ParamDef> {
             a.pitch_env_amount
         ),
         pf!(Analog, a, "Pitch decay", TIME, a.pitch_env_decay),
+        pe!(
+            Analog,
+            a,
+            "LFO shape",
+            LfoShape::NAMES,
+            LfoShape::ALL,
+            a.lfo_shape
+        ),
         pf!(Analog, a, "LFO rate", log(0.01, 40.0, "Hz"), a.lfo_rate),
+        ParamDef {
+            label: "LFO sync",
+            kind: ParamKind::Enum(&LFO_SYNC_NAMES),
+            get: |i| match &i.kind {
+                InstrumentKind::Analog(a) => a.lfo_sync as f32,
+                _ => 0.0,
+            },
+            set: |i, v| {
+                if let InstrumentKind::Analog(a) = &mut i.kind {
+                    a.lfo_sync = (v.max(0.0) as u8).min(LFO_SYNC.len() as u8 - 1);
+                }
+            },
+        },
+        ParamDef {
+            label: "LFO retrig",
+            kind: ParamKind::Enum(&OFF_ON),
+            get: |i| match &i.kind {
+                InstrumentKind::Analog(a) => a.lfo_retrig as u8 as f32,
+                _ => 0.0,
+            },
+            set: |i, v| {
+                if let InstrumentKind::Analog(a) = &mut i.kind {
+                    a.lfo_retrig = v >= 0.5;
+                }
+            },
+        },
         pf!(
             Analog,
             a,
@@ -398,6 +432,7 @@ fn analog_params() -> Vec<ParamDef> {
             a.lfo_cutoff
         ),
         pf!(Analog, a, "LFO > PW", lin(0.0, 0.45, 0.01, ""), a.lfo_pw),
+        pf!(Analog, a, "LFO > amp", LEVEL, a.lfo_amp),
         pf!(Analog, a, "Velocity", LEVEL, a.vel_sens),
     ]
 }

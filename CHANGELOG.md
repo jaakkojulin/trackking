@@ -9,6 +9,13 @@ the new version's, and the GitHub release takes its notes from it.
 
 ## [Unreleased]
 
+### Added
+
+- LFO shapes for analog instruments: sine, triangle, saw up, saw down, square and sample &
+  hold. "LFO sync" sets the LFO's length as a note value at the song tempo (1/32 to 4 bars,
+  dotted and triplet too); "LFO retrig" Off makes the LFO follow the song position instead of
+  restarting with each note; "LFO > amp" gives tremolo and trance gates. All export to Csound.
+
 ### Changed
 
 - The preset picker groups its categories: Sounds, Drum Machines, Genres, Classic Synths, and

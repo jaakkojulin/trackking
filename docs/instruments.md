@@ -39,8 +39,15 @@ A two-oscillator subtractive synth:
   non-resonant **high-pass** after it thins pads and strings.
 - **Envelopes**: amp (AHDSR: the optional hold stage keeps full level before the decay, for
   self-gating sounds like gated snares), filter ADSR and a pitch envelope.
-- **LFO** to pitch, cutoff, pulse width and wave position. "LFO delay" fades it in after the
-  note starts, for vibrato that arrives late.
+- **LFO** to pitch, cutoff, pulse width, wave position and amplitude. Shapes: sine,
+  triangle, saw up, saw down, square, and sample & hold (a new random level each cycle).
+  "LFO delay" fades it in after the note starts, for vibrato that arrives late.
+  - **LFO sync** sets the LFO's length as a note value at the song's tempo (1/32 to 4 bars,
+    with dotted and triplet values; four rows make a beat), in place of "LFO rate": wobble
+    basses, filter sweeps that follow the tempo.
+  - **LFO retrig** On (the default) restarts the LFO with each note. Off, it follows the song
+    position, so a synced LFO stays on the beat grid and every voice moves together.
+  - **LFO > amp** is tremolo; with a synced square it chops a pad into a trance gate.
 - A built-in stereo **phaser**, and a Juno-style stereo **chorus** (rate 0.5 Hz is like chorus I,
   0.83 Hz like chorus II).
 

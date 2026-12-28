@@ -21,8 +21,8 @@ use crate::engine::record::{Recorder, VoiceRec};
 use crate::export::{ExportOptions, Progress, render_recorded};
 use crate::instrument::drum::Drum;
 use crate::instrument::{
-    Adsr, Analog, FM_OPS, FilterType, Fm, Instrument, InstrumentKind, LoopMode, MAX_UNISON,
-    SUBHARMS, SampleInst, Wave, fm_route, wavetable,
+    Adsr, Analog, FM_OPS, FilterType, Fm, Instrument, InstrumentKind, LfoShape, LoopMode,
+    MAX_UNISON, SUBHARMS, SampleInst, Wave, fm_route, wavetable,
 };
 use crate::song::Song;
 
@@ -200,6 +200,7 @@ const HEADER_DOC: &str = "\
 ;      pitch (slides, vibrato, arpeggio), gain left, gain right (volume, pan, mute), Zxx octaves
 ;   p7 velocity  p8 release frame (-1 = none)  p9 note-cut frame (-1 = none)
 ;   p10 noise seed  p11 sample start offset in frames
+;   p12 LFO phase at the start (0..1)  p13 row length in seconds (tempo-synced LFOs)
 ; Instrument 900 is the ping-pong delay, 901 the reverb, 999 the master output.
 
 ";
@@ -409,8 +410,7 @@ fn analog(a: &Analog, sr: f32) -> String {
         s.push_str(&env("afenv", &a.filter_env));
         s.push_str("  kfenv downsamp afenv\n");
     }
-    let use_lfo =
-        a.lfo_pitch != 0.0 || a.lfo_cutoff != 0.0 || a.lfo_pw != 0.0 || (table && a.wt_lfo != 0.0);
+    let use_lfo = a.uses_lfo();
     // time since the note started, at the start of each control period
     let noise_burst = a.noise_level > 0.0 && a.noise_decay > 0.0;
     let need_time = a.pitch_env_amount != 0.0 || (use_lfo && a.lfo_delay > 0.0) || noise_burst;
@@ -418,7 +418,31 @@ fn analog(a: &Analog, sr: f32) -> String {
         s.push_str("  ktime init 0\n");
     }
     if use_lfo {
-        let _ = writeln!(s, "  klfo oscili 1, {}", n(a.lfo_rate));
+        let rows = crate::instrument::LFO_SYNC
+            .get(a.lfo_sync as usize)
+            .map_or(0.0, |x| x.1);
+        let hz = if rows > 0.0 {
+            format!("1 / ({} * p13)", n(rows))
+        } else {
+            n(a.lfo_rate)
+        };
+        // the engine reads the shape at the phase, then advances it (as phasor does)
+        let _ = writeln!(s, "  klph phasor {hz}, p12");
+        let shape = match a.lfo_shape {
+            LfoShape::Sine => "sin(klph * 6.283185307179586)".to_string(),
+            LfoShape::Triangle => "1 - 4 * abs(frac(klph + 0.25) - 0.5)".to_string(),
+            LfoShape::SawUp => "2 * klph - 1".to_string(),
+            LfoShape::SawDown => "1 - 2 * klph".to_string(),
+            LfoShape::Square => "(klph < 0.5 ? 1 : -1)".to_string(),
+            LfoShape::SampleHold => {
+                s.push_str(
+                    "  kheld init random:i(-1, 1)\n  klprev init 0\n  \
+                     if klph < klprev then\n    kheld random -1, 1\n  endif\n  klprev = klph\n",
+                );
+                "kheld".to_string()
+            }
+        };
+        let _ = writeln!(s, "  klfo = {shape}");
         if a.lfo_delay > 0.0 {
             let _ = writeln!(s, "  klfo = klfo * min(ktime / {}, 1)", n(a.lfo_delay));
         }
@@ -765,7 +789,16 @@ fn analog(a: &Analog, sr: f32) -> String {
             );
         }
     }
-    s.push_str("  aamp = aenv * ivel * 0.5\n  aL = ayl * aamp\n  aR = ayr * aamp\n");
+    s.push_str("  aamp = aenv * ivel * 0.5\n");
+    if use_lfo && a.lfo_amp > 0.0 {
+        let _ = writeln!(
+            s,
+            "  algain upsamp 1 - {} * (1 - klfo) * 0.5\n  algain tone algain, {}\n  aamp = aamp * algain",
+            n(a.lfo_amp.clamp(0.0, 1.0)),
+            n(crate::engine::voice::AMP_LFO_SMOOTH_HZ)
+        );
+    }
+    s.push_str("  aL = ayl * aamp\n  aR = ayr * aamp\n");
     s
 }
 
@@ -1188,7 +1221,9 @@ fn score(
         }
         o.push('\n');
     }
-    o.push_str(";  inst start dur table first rows velocity release cut seed offset\n");
+    o.push_str(
+        ";  inst start dur table first rows velocity release cut seed offset lfo-phase row-secs\n",
+    );
     // the render ends where the engine's did (trailing silence trimmed); nothing audible is cut
     let end = frames.max(1);
     let secs = |f: u64| format!("{:.9}", f as f64 / sr as f64);
@@ -1201,7 +1236,7 @@ fn score(
         let seed = ((v.age as f64 * 0.618_033_988_75).fract() * 0.998 + 0.001) as f32;
         let _ = writeln!(
             o,
-            "i {} {} {} {} {} {} {} {} {} {} {}",
+            "i {} {} {} {} {} {} {} {} {} {} {} {} {}",
             v.inst,
             secs(v.start),
             secs(stop - v.start),
@@ -1212,7 +1247,9 @@ fn score(
             rel(v.release),
             rel(v.kill),
             n(seed),
-            v.offset.floor() as u64
+            v.offset.floor() as u64,
+            n(v.lfo_phase),
+            n(v.row_secs)
         );
     }
     let total = secs(end);
@@ -1473,6 +1510,53 @@ mod tests {
             assert!(*m < 2.0, "{name}: spectral balance differs: {d:?}");
         }
         std::fs::remove_dir_all(dir).ok();
+    }
+
+    /// Every LFO shape, free and tempo-synced, to cutoff, pitch and amplitude (a trance gate),
+    /// retriggered and following the song position.
+    #[test]
+    #[ignore]
+    fn lfo_shapes_and_sync_sound_the_same_in_csound() {
+        if !csound_available() {
+            eprintln!("csound not found; skipping");
+            return;
+        }
+        let dir = std::env::temp_dir().join(format!("tkk-csound-lfo-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut worst = 0.0f32;
+        for (k, shape) in LfoShape::ALL.into_iter().enumerate() {
+            for (sync, retrig) in [(0u8, true), (6, true), (3, false)] {
+                let a = Analog {
+                    lfo_shape: shape,
+                    lfo_sync: sync,
+                    lfo_retrig: retrig,
+                    lfo_rate: 3.0,
+                    lfo_cutoff: 1.5,
+                    lfo_pitch: 0.2,
+                    lfo_amp: 0.9,
+                    amp_env: Adsr::new(0.005, 0.3, 0.8, 0.2),
+                    ..Default::default()
+                };
+                let tag = format!("lfo{k}-{sync}-{retrig}");
+                let inst = Instrument::new(&tag, InstrumentKind::Analog(a));
+                let (x, y) = both(song_for(inst), &dir, &tag);
+                let (px, py) = (profile(&x), profile(&y));
+                let d: Vec<f32> = (0..3).map(|i| py[i] - px[i]).collect();
+                println!(
+                    "{:14} sync {sync:2} retrig {retrig:5}: level {:+.2} low {:+.2} high {:+.2}",
+                    LfoShape::NAMES[k],
+                    d[0],
+                    d[1],
+                    d[2]
+                );
+                // sample & hold draws different random levels in Csound
+                if shape != LfoShape::SampleHold {
+                    worst = d.iter().fold(worst, |m, v| m.max(v.abs()));
+                }
+            }
+        }
+        std::fs::remove_dir_all(dir).ok();
+        assert!(worst < 1.0, "LFO differs by {worst:.2} dB");
     }
 
     /// All 40 FM algorithms, with feedback, through the engine and through Csound.

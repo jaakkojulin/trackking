@@ -188,6 +188,90 @@ impl FilterType {
     }
 }
 
+/// LFO waveform.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum LfoShape {
+    #[default]
+    Sine,
+    Triangle,
+    SawUp,
+    SawDown,
+    Square,
+    /// A new random level each cycle.
+    SampleHold,
+}
+
+impl LfoShape {
+    pub const ALL: [LfoShape; 6] = [
+        LfoShape::Sine,
+        LfoShape::Triangle,
+        LfoShape::SawUp,
+        LfoShape::SawDown,
+        LfoShape::Square,
+        LfoShape::SampleHold,
+    ];
+    pub const NAMES: [&'static str; 6] = [
+        "Sine",
+        "Triangle",
+        "Saw up",
+        "Saw down",
+        "Square",
+        "Sample & hold",
+    ];
+    pub fn index(self) -> usize {
+        LfoShape::ALL.iter().position(|w| *w == self).unwrap_or(0)
+    }
+
+    /// The waveform at `phase` (0..1), in -1..1; all but saws and S&H start at 0 rising, like
+    /// a sine. Sample & hold is the caller's held value (`held`).
+    pub fn value(self, phase: f32, held: f32) -> f32 {
+        match self {
+            LfoShape::Sine => (phase * std::f32::consts::TAU).sin(),
+            LfoShape::Triangle => 1.0 - 4.0 * ((phase + 0.25).fract() - 0.5).abs(),
+            LfoShape::SawUp => 2.0 * phase - 1.0,
+            LfoShape::SawDown => 1.0 - 2.0 * phase,
+            LfoShape::Square => {
+                if phase < 0.5 {
+                    1.0
+                } else {
+                    -1.0
+                }
+            }
+            LfoShape::SampleHold => held,
+        }
+    }
+}
+
+/// Tempo-synced LFO lengths: (name, length in rows), with four rows to a beat. Index 0 is
+/// "Off": the LFO runs at `lfo_rate` Hz.
+pub const LFO_SYNC: [(&str, f32); 15] = [
+    ("Off", 0.0),
+    ("1/32", 0.5),
+    ("1/16T", 2.0 / 3.0),
+    ("1/16", 1.0),
+    ("1/8T", 4.0 / 3.0),
+    ("1/16.", 1.5),
+    ("1/8", 2.0),
+    ("1/4T", 8.0 / 3.0),
+    ("1/8.", 3.0),
+    ("1/4", 4.0),
+    ("1/4.", 6.0),
+    ("1/2", 8.0),
+    ("1/1", 16.0),
+    ("2 bars", 32.0),
+    ("4 bars", 64.0),
+];
+
+pub const LFO_SYNC_NAMES: [&str; 15] = {
+    let mut v = [""; 15];
+    let mut i = 0;
+    while i < 15 {
+        v[i] = LFO_SYNC[i].0;
+        i += 1;
+    }
+    v
+};
+
 /// Two-oscillator subtractive "analog" synth.
 /// Subharmonic oscillators per analog voice.
 pub const SUBHARMS: usize = 4;
@@ -276,6 +360,32 @@ pub struct Analog {
     pub wt_pos: f32,
     pub wt_env: f32,
     pub wt_lfo: f32,
+    pub lfo_shape: LfoShape,
+    /// Index into `LFO_SYNC`: 0 = free at `lfo_rate`, otherwise a note length at the song tempo.
+    pub lfo_sync: u8,
+    /// Restart the LFO with each note (the default). Off, it follows the song position: synced
+    /// LFOs stay on the beat grid and every voice moves together.
+    pub lfo_retrig: bool,
+    /// LFO → amplitude, 0..1: tremolo, or with a synced square a trance gate.
+    pub lfo_amp: f32,
+}
+
+impl Analog {
+    /// LFO frequency in Hz, given the length of a row in seconds.
+    pub fn lfo_hz(&self, row_secs: f32) -> f32 {
+        match LFO_SYNC.get(self.lfo_sync as usize) {
+            Some(&(_, rows)) if rows > 0.0 => 1.0 / (rows * row_secs.max(1e-4)),
+            _ => self.lfo_rate,
+        }
+    }
+
+    pub fn uses_lfo(&self) -> bool {
+        self.lfo_pitch != 0.0
+            || self.lfo_cutoff != 0.0
+            || self.lfo_pw != 0.0
+            || self.lfo_amp != 0.0
+            || (self.wt_lfo != 0.0 && (self.osc1 == Wave::Table || self.osc2 == Wave::Table))
+    }
 }
 
 pub const MAX_UNISON: usize = 7;
@@ -327,6 +437,10 @@ impl Default for Analog {
             wt_pos: 0.0,
             wt_env: 0.0,
             wt_lfo: 0.0,
+            lfo_shape: LfoShape::Sine,
+            lfo_sync: 0,
+            lfo_retrig: true,
+            lfo_amp: 0.0,
         }
     }
 }
