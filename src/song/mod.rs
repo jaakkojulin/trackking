@@ -203,12 +203,17 @@ mod sparse_cells {
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(default)]
 pub struct ChannelSettings {
     /// 0..=64
     pub volume: u8,
     /// -1.0 (left) ..= 1.0 (right)
     pub pan: f32,
     pub mute: bool,
+    /// How much of the song's swing this channel's player uses, 0..1.
+    pub swing: f32,
+    /// How far behind the beat this player sits, in milliseconds (0..30).
+    pub lag_ms: f32,
 }
 
 impl Default for ChannelSettings {
@@ -217,6 +222,8 @@ impl Default for ChannelSettings {
             volume: 64,
             pan: 0.0,
             mute: false,
+            swing: 1.0,
+            lag_ms: 0.0,
         }
     }
 }
@@ -240,6 +247,40 @@ pub struct Song {
     /// Send effects (delay + reverb). Defaulted for songs saved before effects existed.
     #[serde(default)]
     pub fx: crate::engine::fx::FxSettings,
+    /// Swing, 0.5 (straight) to 0.75: where the off-beat of each pair of `swing_rows`-row steps
+    /// falls. Only instruments with `swing` on follow it.
+    #[serde(default = "straight")]
+    pub swing: f32,
+    #[serde(default = "one_row")]
+    pub swing_rows: u8,
+}
+
+fn straight() -> f32 {
+    0.5
+}
+
+fn one_row() -> u8 {
+    1
+}
+
+impl Song {
+    /// How many ticks late a cell on `row` of channel `ch` plays: the channel's share of the
+    /// swing on off-beat rows, plus its lag. Capped below a row, so the cell still plays in
+    /// its own row.
+    pub fn late_ticks(&self, row: usize, ch: usize, speed: u8, tempo: u8) -> f32 {
+        let Some(c) = self.channel_settings.get(ch) else {
+            return 0.0;
+        };
+        let unit = self.swing_rows.clamp(1, 2) as usize;
+        let mut ticks = 0.0;
+        if self.swing > 0.5 && row % (2 * unit) == unit {
+            let rows = (2.0 * self.swing.min(0.75) - 1.0) * unit as f32;
+            ticks += rows * c.swing.clamp(0.0, 1.0) * speed as f32;
+        }
+        // a tick lasts 2.5 / tempo seconds
+        ticks += c.lag_ms.clamp(0.0, 30.0) / 1000.0 * tempo.max(32) as f32 / 2.5;
+        ticks.min(speed as f32 - 0.01).max(0.0)
+    }
 }
 
 impl Default for Song {
@@ -265,6 +306,8 @@ impl Song {
             channel_settings: vec![ChannelSettings::default(); MAX_CHANNELS],
             instruments: vec![crate::instrument::presets::init_synth()],
             fx: Default::default(),
+            swing: 0.5,
+            swing_rows: 1,
         }
     }
 

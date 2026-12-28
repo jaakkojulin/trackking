@@ -68,7 +68,8 @@ impl Recorder {
                     inst: v.inst,
                     velocity: v.velocity,
                     age: v.age,
-                    start: self.frame,
+                    // swing: the voice sounds from here
+                    start: self.frame + v.wait as u64,
                     offset: v.pos,
                     lfo_phase: v.lfo_phase,
                     row_secs: v.row_secs,
@@ -89,7 +90,7 @@ impl Recorder {
             r.kill = Some(self.frame);
         }
         let p = Point {
-            frame: self.frame,
+            frame: self.frame.max(r.start),
             pitch: v.sounding_pitch(),
             gain_l,
             gain_r,
@@ -99,7 +100,10 @@ impl Recorder {
             (l.pitch, l.gain_l, l.gain_r, l.cutoff_oct)
                 != (p.pitch, p.gain_l, p.gain_r, p.cutoff_oct)
         });
-        if changed {
+        if r.points.last().is_some_and(|l| l.frame == p.frame) {
+            // still waiting to sound: the latest values replace the earlier ones
+            *r.points.last_mut().unwrap() = p;
+        } else if changed {
             r.points.push(p);
         }
     }

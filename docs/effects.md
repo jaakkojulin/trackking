@@ -41,6 +41,26 @@ settings (F4): delay time in rows, feedback, tone and level; reverb size, dampin
 instrument decides how much it sends to them with its **Delay send** and **Reverb send**
 parameters (F3). Factory presets come with sensible sends.
 
+## Swing and lag
+
+Swing pushes every second step late, for the shuffle of house, hip-hop and funk. In the song
+settings (F4):
+
+- **Swing** sets where the off-beat falls: 50% is straight, 56% a light shuffle, 66% a triplet
+  feel, 75% the hardest.
+- **Swing unit** is the step that swings: 1 row (16ths, at four rows to a beat) or 2 rows
+  (8ths).
+
+Each channel is a player with its own feel:
+
+- **Channel swing** is how much of the song's swing that player uses (100% by default). Keep
+  the hats and percussion at 100% and the bass at 0% for a straight bassline under swung hats.
+- **Channel lag** sits the player behind the beat by up to 30 ms, like a laid-back drummer or a
+  lazy electric piano. Nothing can play early, so to push one part ahead, lag the others.
+
+Swing and lag move whole cells: the note with its volume and effects. A note delayed with
+`SDx` also swings. The Csound export plays them at the same times.
+
 ## Sidechain duck
 
 The "pumping" of house, trance and EDM: every note of one instrument briefly lowers others,

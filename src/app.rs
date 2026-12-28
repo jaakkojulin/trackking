@@ -2113,7 +2113,7 @@ impl App {
         }
     }
 
-    pub const SONG_FIELDS: [&'static str; 22] = [
+    pub const SONG_FIELDS: [&'static str; 26] = [
         "Song name",
         "Tempo",
         "Speed",
@@ -2136,6 +2136,10 @@ impl App {
         "Reverb level",
         "Duck trigger",
         "Duck release",
+        "Swing",
+        "Swing unit",
+        "Channel swing",
+        "Channel lag",
     ];
 
     pub fn song_field_value(&self, i: usize) -> String {
@@ -2167,6 +2171,16 @@ impl App {
                 n => format!("instrument {n:02}"),
             },
             21 => format!("{:.2} s", s.fx.duck_release),
+            22 => match s.swing {
+                x if x <= 0.5 => "Off (50%)".into(),
+                x => format!("{:.0}%", x * 100.0),
+            },
+            23 => match s.swing_rows {
+                2 => "2 rows (8ths)".into(),
+                _ => "1 row (16ths)".into(),
+            },
+            24 => format!("{:.0}% (channel {:02})", cs.swing * 100.0, self.cur_ch + 1),
+            25 => format!("{:.0} ms (channel {:02})", cs.lag_ms, self.cur_ch + 1),
             _ => String::new(),
         }
     }
@@ -2228,6 +2242,19 @@ impl App {
             21 => {
                 self.song.fx.duck_release =
                     (self.song.fx.duck_release + 0.01 * dd as f32).clamp(0.02, 2.0)
+            }
+            22 => {
+                let pct = (self.song.swing * 100.0).round() as i64;
+                self.song.swing = add(pct, 50, 75) as f32 / 100.0;
+            }
+            23 => self.song.swing_rows = if self.song.swing_rows == 2 { 1 } else { 2 },
+            24 => {
+                let c = &mut self.song.channel_settings[self.cur_ch];
+                c.swing = (c.swing + 0.05 * dd as f32).clamp(0.0, 1.0);
+            }
+            25 => {
+                let c = &mut self.song.channel_settings[self.cur_ch];
+                c.lag_ms = (c.lag_ms + dd as f32).clamp(0.0, 30.0);
             }
             _ => {}
         }

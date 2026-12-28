@@ -52,6 +52,8 @@ pub struct Voice {
     /// Bitcrusher: held sample per channel and the resampling accumulator
     crush_hold: [f32; 2],
     crush_acc: f32,
+    /// Frames of silence before the voice starts sounding (swing's fraction of a tick)
+    pub wait: u32,
     /// Glide: semitones still to slide (added to `pitch`) and the slide speed in semitones/s.
     pub glide: f32,
     pub glide_rate: f32,
@@ -327,6 +329,28 @@ impl Voice {
     }
 
     pub fn render(&mut self, inst: &Instrument, sr: f32, l: &mut [f32], r: &mut [f32]) -> bool {
+        let n = l.len().min(BLOCK);
+        // swing: silent until the note's true start, nothing moving
+        let w = (self.wait as usize).min(n);
+        if w > 0 {
+            self.wait -= w as u32;
+            l[..w].fill(0.0);
+            r[..w].fill(0.0);
+            if w == n {
+                return true;
+            }
+            return self.render_sounding(inst, sr, &mut l[w..n], &mut r[w..n]);
+        }
+        self.render_sounding(inst, sr, l, r)
+    }
+
+    fn render_sounding(
+        &mut self,
+        inst: &Instrument,
+        sr: f32,
+        l: &mut [f32],
+        r: &mut [f32],
+    ) -> bool {
         let n = l.len().min(BLOCK);
         // glide: the whole block sounds at one pitch, then the slide moves on
         let note = self.pitch;

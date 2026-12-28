@@ -118,7 +118,9 @@ struct ChannelState {
     mem_o: u8,
     mem_q: u8,
     cut_tick: Option<u8>,
-    delayed: Option<(u8, crate::song::Cell)>,
+    /// A cell waiting for a later tick (SDx, swing), and how far past that tick its note
+    /// starts, in ticks (swing's fraction of a tick)
+    delayed: Option<(u8, crate::song::Cell, f32)>,
     /// Zxx filter offset in octaves (persists until changed)
     cutoff_oct: f32,
 }
@@ -181,6 +183,8 @@ pub struct Engine {
     /// Sidechain duck: seconds since the last trigger, and the envelope level it started from.
     duck_t: f32,
     duck_from: f32,
+    /// Frames the next started voice waits before sounding (swing's fraction of a tick)
+    pending_wait: u32,
     /// Offline export only: records every voice for score export.
     pub recorder: Option<Box<record::Recorder>>,
     visited: Vec<u64>,
@@ -232,6 +236,7 @@ impl Engine {
             clock_secs: 0.0,
             duck_t: f32::INFINITY,
             duck_from: 0.0,
+            pending_wait: 0,
             recorder: None,
             visited: vec![0; 256 * 256 / 64 * 4],
             inbox: Vec::new(),
@@ -442,6 +447,7 @@ impl Engine {
         let pitch = midi_note as f32 + inst.transpose as f32;
         self.voices[i].start(inst_no, inst, channel, pitch, velocity, self.age);
         self.voices[i].row_secs = self.row_secs();
+        self.voices[i].wait = self.pending_wait;
         if song.fx.duck_source == inst_no {
             self.duck_from = self.duck_level();
             self.duck_t = 0.0;
@@ -583,14 +589,21 @@ impl Engine {
             if let Some(rec) = self.recorder.as_deref_mut() {
                 rec.observe(i, v, tl, tr);
             }
+            // a voice waiting to sound (swing, lag) starts its gain ramp at its onset, as the
+            // Csound export does
+            let skip = (v.wait as usize).min(n);
+            let (tl, tr) = if skip == n { (0.0, 0.0) } else { (tl, tr) };
             let alive = v.render(inst, self.sr, &mut self.tmp_l[..n], &mut self.tmp_r[..n]);
-            let dl = (tl - v.cur_l) / n as f32;
-            let dr = (tr - v.cur_r) / n as f32;
+            let steps = (n - skip).max(1) as f32;
+            let dl = (tl - v.cur_l) / steps;
+            let dr = (tr - v.cur_r) / steps;
             let mut pk = 0.0f32;
             let (ds, rs) = (inst.delay_send, inst.reverb_send);
             for j in 0..n {
-                v.cur_l += dl;
-                v.cur_r += dr;
+                if j >= skip {
+                    v.cur_l += dl;
+                    v.cur_r += dr;
+                }
                 let a = self.tmp_l[j] * v.cur_l;
                 let b = self.tmp_r[j] * v.cur_r;
                 self.mix_l[j] += a;
@@ -802,6 +815,94 @@ pub(crate) mod tests {
         let rec = e.recorder.take().unwrap();
         let pad = rec.voices.iter().find(|v| v.inst == 2).unwrap();
         assert_eq!(pad.points.len(), 1, "no gain changes without a duck amount");
+    }
+
+    /// Notes on every row of three channels: full swing, no swing, and no swing with lag.
+    pub(crate) fn swung_song() -> Song {
+        let mut s = Song::new();
+        s.swing = 0.6;
+        s.set_channels(3);
+        s.channel_settings[1].swing = 0.0;
+        s.channel_settings[2].swing = 0.0;
+        s.channel_settings[2].lag_ms = 10.0;
+        // one instrument per channel, so the recording tells the players apart
+        s.instruments = vec![crate::instrument::factory::hat_909_closed(); 3];
+        s.orders = vec![0, crate::song::ORDER_END];
+        let p = s.pattern_mut(0);
+        for row in 0..8 {
+            for ch in 0..3 {
+                *p.cell_mut(row, ch).unwrap() = Cell {
+                    note: 61,
+                    instrument: ch as u8 + 1,
+                    ..Default::default()
+                };
+            }
+        }
+        *p.cell_mut(8, 0).unwrap() = Cell {
+            effect: 3,
+            ..Default::default()
+        };
+        s
+    }
+
+    #[test]
+    fn swing_and_lag_per_channel() {
+        let mut e = Engine::new(Arc::new(swung_song()), 48000.0);
+        e.recorder = Some(Box::default());
+        e.stop_at_end = true;
+        e.play(PlayMode::Song, 0, 0);
+        let mut buf = vec![0.0; 2 * 256];
+        while !e.ended {
+            e.render(&mut buf);
+        }
+        let rec = e.recorder.take().unwrap();
+        // a row is 5760 frames (125 BPM, speed 6); onsets per channel, in start order
+        let starts = |ch: usize| -> Vec<u64> {
+            let mut v: Vec<u64> = rec
+                .voices
+                .iter()
+                .filter(|v| v.inst as usize == ch + 1)
+                .map(|v| v.start)
+                .collect();
+            v.sort_unstable();
+            v
+        };
+        let swung = starts(0);
+        let straight = starts(1);
+        let lagged = starts(2);
+        for row in 0..8u64 {
+            let grid = row * 5760;
+            // 60% swing: off-rows 0.2 of a row late
+            let want = if row % 2 == 1 { grid + 1152 } else { grid };
+            assert!(
+                swung[row as usize].abs_diff(want) <= 1,
+                "row {row}: {swung:?}"
+            );
+            assert_eq!(straight[row as usize], grid, "row {row}: {straight:?}");
+            assert!(lagged[row as usize].abs_diff(grid + 480) <= 1, "{lagged:?}");
+        }
+    }
+
+    /// The swung note is silent until its onset, not just recorded late.
+    #[test]
+    fn swung_note_sounds_late() {
+        let mut s = swung_song();
+        s.channel_settings[1].mute = true;
+        s.channel_settings[2].mute = true;
+        let mut e = Engine::new(Arc::new(s), 48000.0);
+        e.stop_at_end = true;
+        e.play(PlayMode::Song, 0, 0);
+        let mut out = Vec::new();
+        let mut buf = vec![0.0; 2 * 256];
+        while out.len() < 2 * 9000 {
+            e.render(&mut buf);
+            out.extend_from_slice(&buf);
+        }
+        // row 1's hat starts at 5760 + 1152; the row 0 hat has died away by row 1
+        let loud =
+            |a: usize, b: usize| out[2 * a..2 * b].iter().fold(0.0f32, |m, x| m.max(x.abs()));
+        assert!(loud(5000, 6900) < 1e-3, "early: {}", loud(5000, 6900));
+        assert!(loud(6913, 7400) > 0.01, "sounds at the onset");
     }
 
     #[test]

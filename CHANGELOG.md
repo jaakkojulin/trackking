@@ -23,6 +23,9 @@ the new version's, and the GitHub release takes its notes from it.
   release". Exports to Csound.
 - A bitcrusher for every instrument, samples included: "Crush bits" (16 = off) and "Crush
   rate" (resampling by holding, 44100 Hz = off). Exports to Csound.
+- Swing and lag: in the song settings, "Swing" (50% straight to 75%) and "Swing unit" (16ths
+  or 8ths) set the groove, and each channel, a player, uses its own share of it ("Channel
+  swing") and can sit behind the beat ("Channel lag", up to 30 ms). Exports to Csound.
 - Drum machine presets: LinnDrum Style (punchy kick, snares including a gated one, clap, hats,
   tambourine, tuned toms) and CR-78 Style (soft kick, snap snare, hat, guiro, bongos, metal
   beat).

@@ -172,12 +172,31 @@ impl Engine {
             if cell.effect != FX_H {
                 st.vib_offset = 0.0;
             }
-            if cell.effect == FX_S && cell.param >> 4 == 0xD && cell.param & 0x0F > 0 {
-                st.delayed = Some((cell.param & 0x0F, cell));
+            let sdx = if cell.effect == FX_S && cell.param >> 4 == 0xD {
+                (cell.param & 0x0F) as f32
+            } else {
+                0.0
+            };
+            let late = if cell == Cell::default() {
+                sdx
+            } else {
+                sdx + song.late_ticks(row, ch, self.seq.speed.max(1), self.seq.tempo)
+            };
+            let (whole, frac) = (late.floor(), late.fract());
+            if whole >= 1.0 {
+                st.delayed = Some((whole as u8, cell, frac));
                 continue;
             }
-            self.apply_cell(ch, cell);
+            self.apply_cell_late(ch, cell, frac);
         }
+    }
+
+    /// Applies a cell whose note starts `frac` of a tick late (swing).
+    fn apply_cell_late(&mut self, ch: usize, cell: Cell, frac: f32) {
+        let spt = self.sr * 2.5 / self.seq.tempo.max(32) as f32;
+        self.pending_wait = (frac * spt).round() as u32;
+        self.apply_cell(ch, cell);
+        self.pending_wait = 0;
     }
 
     fn apply_cell(&mut self, ch: usize, cell: Cell) {
@@ -346,11 +365,11 @@ impl Engine {
     fn tick_effects(&mut self, ch: usize, tick: u8) {
         let st = &mut self.chans[ch];
         let effect = st.effect;
-        if let Some((t, cell)) = st.delayed
+        if let Some((t, cell, frac)) = st.delayed
             && t == tick
         {
             st.delayed = None;
-            self.apply_cell(ch, cell);
+            self.apply_cell_late(ch, cell, frac);
             return;
         }
         let st = &mut self.chans[ch];

@@ -1665,6 +1665,52 @@ mod tests {
         std::fs::remove_dir_all(dir).ok();
     }
 
+    /// Swing and lag reach Csound as the voices' start times.
+    #[test]
+    #[ignore]
+    fn swing_and_lag_sound_the_same_in_csound() {
+        if !csound_available() {
+            eprintln!("csound not found; skipping");
+            return;
+        }
+        let dir = std::env::temp_dir().join(format!("tkk-csound-swing-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        // each player alone: 60% swing on channel 1, 10 ms lag on channel 3
+        for (keep, want) in [(0usize, [0, 144, 240, 384]), (2, [10, 130, 250, 370])] {
+            let mut song = crate::engine::tests::swung_song();
+            let p = song.pattern_mut(0);
+            for row in 0..8 {
+                for ch in (0..3).filter(|c| *c != keep) {
+                    *p.cell_mut(row, ch).unwrap() = Cell::default();
+                }
+            }
+            let tag = format!("swing{keep}");
+            let (x, y) = both(song, &dir, &tag);
+            let (px, py) = (profile(&x), profile(&y));
+            let d: Vec<f32> = (0..3).map(|i| py[i] - px[i]).collect();
+            println!(
+                "{tag}: level {:+.2} low {:+.2} high {:+.2}",
+                d[0], d[1], d[2]
+            );
+            assert!(d.iter().all(|v| v.abs() < 1.0), "{d:?}");
+            // onsets to the millisecond (the hat's noise differs after them)
+            let onsets = |z: &[f32]| -> Vec<usize> {
+                let env: Vec<f32> = z
+                    .chunks(96)
+                    .map(|c| c.iter().fold(0.0f32, |m, v| m.max(v.abs())))
+                    .collect();
+                (0..env.len())
+                    .filter(|&i| env[i] > 0.02 && (i == 0 || env[i - 1] < 0.01))
+                    .collect()
+            };
+            let (ox, oy) = (onsets(&x), onsets(&y));
+            println!("{tag} onsets (ms): {ox:?}");
+            assert_eq!(ox[..4], want, "engine");
+            assert_eq!(ox, oy, "csound");
+        }
+        std::fs::remove_dir_all(dir).ok();
+    }
+
     /// The sidechain duck reaches Csound as gain automation.
     #[test]
     #[ignore]
