@@ -48,6 +48,7 @@ pub const GROUPS: [(&str, &[&str]); 5] = [
             "Synthwave",
             "Techno",
             "Trance",
+            "Trap",
         ],
     ),
     (
@@ -200,6 +201,7 @@ pub const ALSO: &[(&str, &[&str])] = &[
             "2600 S&H Chatter",
         ],
     ),
+    ("Trap", &["Dark Pad", "M1 House Piano"]),
     ("Dubstep", &["Dub Siren", "Dub Chord", "2600 Laser Sweep"]),
     (
         "EBM & Industrial",
@@ -2702,6 +2704,20 @@ pub fn factory() -> Vec<Preset> {
             ],
         ),
         (
+            "Trap",
+            vec![
+                super::trap::kick(),
+                super::trap::bass_808(),
+                super::trap::clap(),
+                super::trap::snap(),
+                super::trap::hat(),
+                super::trap::open_hat(),
+                super::trap::bell(),
+                super::trap::crushed_keys(),
+                super::trap::night_pad(),
+            ],
+        ),
+        (
             "Synthwave",
             vec![
                 super::synthwave::outrun_lead(),
@@ -3124,6 +3140,10 @@ fn default_sends(category: &str, i: &mut Instrument) {
         ("EBM & Industrial", "Industrial Drone" | "Machine Hiss") => (0.0, 0.4),
         ("EBM & Industrial", "EBM Snare" | "Steel Stab") => (0.1, 0.15),
         ("EBM & Industrial", _) => (0.0, 0.05),
+        ("Trap", "Trap Bell") => (0.35, 0.35),
+        ("Trap", "Crushed Keys" | "Night Pad") => (0.15, 0.45),
+        ("Trap", "Trap Clap" | "Trap Snap") => (0.05, 0.25),
+        ("Trap", _) => (0.0, 0.05),
         ("Synthwave", "Outrun Lead") => (0.3, 0.35),
         ("Synthwave", _) => (0.0, 0.2),
         ("Drum & Bass", _) => (0.0, 0.05),

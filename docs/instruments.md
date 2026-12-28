@@ -162,6 +162,11 @@ The 300 or so factory presets are in these groups:
   - **Trance**: late-90s uplifting trance: punchy kick, clap, a snare for Qxx rolls, hats,
     offbeat open hat, crash, a rolling offbeat bass, a Trance Gate pad chopped on the beat
     grid, breakdown strings, the Trance Pluck, and a riser and downlifter.
+  - **Trap**: mid-2010s melodic trap: a short Trap Kick, the Trap 808 (a long, driven sine
+    that glides between notes; play the next note before the last one ends and the thump is
+    not repeated), Trap Clap, Trap Snap, a Trap Hat short enough for 32nd rolls, an open hat,
+    a glassy Trap Bell for hooks, Crushed Keys (the M1 House Piano through the bitcrusher) and
+    a Night Pad; the Dark Pad and M1 House Piano are listed here too.
 - **Classic Synths**: Alpha Juno, ARP 2600 (sample & hold chatter, ring-mod bell, laser
   sweeps), CS-80, D-50 (bell-over-pad "Fantasia", digital stabs), DX7 (six-operator FM),
   JP-8000 (supersaw lead, pad, pluck and a trance-gated pad), Juno-6, Jupiter, JX-8P, M1 (house

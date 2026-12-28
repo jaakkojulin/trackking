@@ -21,6 +21,7 @@ pub mod presets;
 pub mod sample;
 pub mod synthwave;
 pub mod trance;
+pub mod trap;
 pub mod wavetable;
 
 use serde::{Deserialize, Serialize};

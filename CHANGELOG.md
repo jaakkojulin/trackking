@@ -11,6 +11,11 @@ the new version's, and the GitHub release takes its notes from it.
 
 ### Added
 
+- Trap presets after mid-2010s melodic trap (a short kick, a long Trap 808 that glides between
+  notes, clap, snap, hats for rolls, a bell for hooks, bitcrushed Crushed Keys made from the
+  M1 piano, a night pad), and a new example song, "Concrete Bloom": half-time trap at 140 BPM
+  in C minor with a gliding 808, hat rolls in 32nds and triplets, and a bell hook over crushed
+  keys.
 - Dubstep presets after 2008–10 UK dubstep (a deep kick, a big snare, hat and rim, three wobble
   basses synced to quarters, eighths and eighth triplets, a gliding sub and a dark pad; the dub
   siren, dub chord and 2600 laser sweep are listed there too), and a new example song,

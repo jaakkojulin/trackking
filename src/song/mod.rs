@@ -9,6 +9,8 @@ pub mod chromehorizon;
 #[cfg(test)]
 pub mod cinematic1986;
 #[cfg(test)]
+pub mod concretebloom;
+#[cfg(test)]
 pub mod demo;
 #[cfg(test)]
 pub mod driftglass;
