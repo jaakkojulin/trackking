@@ -397,10 +397,6 @@ pub fn demo_song() -> Song {
             (TOM, 0.0, 0.3),
             (NIGHT, 0.0, 0.3),
         ];
-        // a darker snare than the preset: the gated thump without the sizzle
-        if let crate::instrument::InstrumentKind::Analog(a) = &mut v[SNARE as usize - 1].kind {
-            a.cutoff = 3600.0;
-        }
         for (i, d, r) in sends {
             v[i as usize - 1].delay_send = d;
             v[i as usize - 1].reverb_send = r;
@@ -574,6 +570,15 @@ pub fn demo_song() -> Song {
         },
     ];
     s.orders = vec![0, 1, 2, 3, 4, 5, 6, 7, 8, 4, 5, 6, 9, ORDER_END];
+    // a darker snare than the preset, the gated thump without the sizzle: the filter down
+    // two-thirds of an octave on every hit
+    for p in &mut s.patterns {
+        for row in 0..p.rows {
+            if p.cell(row, CH_SNARE).instrument == SNARE && p.cell(row, CH_SNARE).effect == 0 {
+                put_fx(p, row, CH_SNARE, b'Z', 0x36);
+            }
+        }
+    }
     release_idle_channels(&mut s);
     s
 }

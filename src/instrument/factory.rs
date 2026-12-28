@@ -177,6 +177,7 @@ pub const ALSO: &[(&str, &[&str])] = &[
             "SID Ring Bell",
             "D50 Fantasia",
             "2600 Ring Bell",
+            "PPG Glass Bell",
         ],
     ),
     ("Percussion", &["Concert Timpani"]),
@@ -2795,6 +2796,7 @@ pub fn factory() -> Vec<Preset> {
             "PPG Wave Style",
             vec![
                 classic::ppg_glass_sweep(),
+                classic::ppg_glass_bell(),
                 classic::ppg_vocal_pad(),
                 classic::ppg_harmonic_pluck(),
                 classic::ppg_pulse_lead(),

@@ -159,3 +159,42 @@ mod tests {
         assert!(all.is_empty(), "{}", all.join("\n"));
     }
 }
+
+#[cfg(test)]
+mod preset_tests {
+    use crate::instrument::{Instrument, InstrumentKind, factory::factory};
+
+    /// An instrument as it sounds: everything but how a song mixes it (its sends and duck).
+    fn sound(i: &Instrument) -> String {
+        let mut i = i.clone();
+        (i.delay_send, i.reverb_send, i.duck) = (0.0, 0.0, 0.0);
+        ron::to_string(&i).unwrap()
+    }
+
+    /// The example songs show the presets as they are: an instrument in a committed
+    /// `examples/*.tkk` that carries a factory preset's name must sound exactly like it (only
+    /// its sends and duck may differ). A song's own instruments need names of their own.
+    /// Fails when a preset changes until the examples are regenerated
+    /// (cargo test regenerate_examples -- --ignored), or when a song edits a preset's sound
+    /// but keeps its name.
+    #[test]
+    fn examples_use_the_presets_as_they_are() {
+        let lib = factory();
+        let mut bad = Vec::new();
+        for (name, _) in super::examples() {
+            let path = format!("{}/examples/{name}.tkk", env!("CARGO_MANIFEST_DIR"));
+            let song = super::super::io::load(std::path::Path::new(&path)).unwrap();
+            for inst in &song.instruments {
+                if matches!(inst.kind, InstrumentKind::Empty) {
+                    continue;
+                }
+                if let Some(p) = lib.iter().find(|p| p.instrument.name == inst.name)
+                    && sound(&p.instrument) != sound(inst)
+                {
+                    bad.push(format!("{name}: \"{}\" differs from the preset", inst.name));
+                }
+            }
+        }
+        assert!(bad.is_empty(), "{bad:#?}");
+    }
+}

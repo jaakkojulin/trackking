@@ -32,6 +32,10 @@ the new version's, and the GitHub release takes its notes from it.
   bass, Trance Gate pad, strings, riser, downlifter; Trance Pluck moves here from Techno), and a
   new example song, "Lucent": trance at 138 BPM with JP-8000 Style supersaws, an anthem melody,
   a snare-roll build and a key-change drop.
+- PPG Glass Bell preset (PPG Wave Style, also under Bells & Mallets): the glass wavetable
+  struck and left to ring.
+- A test checks that every instrument in the example songs that carries a preset's name
+  sounds exactly like that preset, so the examples always show the presets as they are.
 - The preset sanity check holds each preset until its fade-in is complete, so slow risers and
   pads are measured at full level.
 - House presets after late-80s deep house (kick, clap, rimshot, hats, shaker, tuned congas,

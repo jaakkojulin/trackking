@@ -222,17 +222,14 @@ pub fn demo_song() -> Song {
             classic::ppg_glass_sweep(),
             classic::ppg_sync_bass(),
             classic::ppg_vocal_pad(),
-            classic::ppg_glass_sweep(),
+            classic::ppg_glass_bell(),
             classic::ppg_pulse_lead(),
             fac::shaker(),
             presets::kick(),
             classic::ppg_organ_wave(),
         ];
-        // the bells ring longer than the glass layer, and the glass layer is shorter
-        v[BELL as usize - 1].name = "PPG Glass Bell".into();
-        if let crate::instrument::InstrumentKind::Analog(a) = &mut v[BELL as usize - 1].kind {
-            a.amp_env = crate::instrument::Adsr::new(0.005, 3.0, 0.0, 2.5);
-        }
+        // the glass layer is the sweep cut short: the song's own instrument
+        v[GLASS as usize - 1].name = "Glass Pluck".into();
         if let crate::instrument::InstrumentKind::Analog(a) = &mut v[GLASS as usize - 1].kind {
             a.amp_env = crate::instrument::Adsr::new(0.002, 0.35, 0.0, 0.3);
         }

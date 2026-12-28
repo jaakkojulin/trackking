@@ -1316,6 +1316,16 @@ pub fn ppg_glass_sweep() -> Instrument {
     )
 }
 
+/// The glass sweep left to ring: a long, struck bell.
+pub fn ppg_glass_bell() -> Instrument {
+    let mut i = ppg_glass_sweep();
+    i.name = "PPG Glass Bell".into();
+    if let InstrumentKind::Analog(a) = &mut i.kind {
+        a.amp_env = Adsr::new(0.005, 3.0, 0.0, 2.5);
+    }
+    i
+}
+
 /// The LFO drifts slowly through the vocal formants.
 pub fn ppg_vocal_pad() -> Instrument {
     ana(
