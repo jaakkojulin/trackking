@@ -9,6 +9,8 @@ the new version's, and the GitHub release takes its notes from it.
 
 ## [Unreleased]
 
+## [0.2.6] - 2026-12-29
+
 ### Added
 
 - NES Style presets: 12.5%, 25% and 50% pulses, a vibrato lead, the 4-bit stepped triangle,
@@ -221,7 +223,8 @@ without those settings.
 - First release: an Impulse Tracker style terminal tracker with sample, analog, FM and MIDI
   out instruments, an effects send bus, its own `.tkk` song format, and WAV and FLAC export.
 
-[Unreleased]: https://github.com/jaakkojulin/trackking/compare/v0.2.5...HEAD
+[Unreleased]: https://github.com/jaakkojulin/trackking/compare/v0.2.6...HEAD
+[0.2.6]: https://github.com/jaakkojulin/trackking/compare/v0.2.5...v0.2.6
 [0.2.5]: https://github.com/jaakkojulin/trackking/compare/v0.2.4...v0.2.5
 [0.2.4]: https://github.com/jaakkojulin/trackking/compare/v0.2.3...v0.2.4
 [0.2.3]: https://github.com/jaakkojulin/trackking/compare/v0.2.2...v0.2.3
