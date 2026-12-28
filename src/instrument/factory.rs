@@ -45,6 +45,7 @@ pub const GROUPS: [(&str, &[&str]); 5] = [
             "House",
             "Italo Dance",
             "Jungle",
+            "Marching Band",
             "Rave",
             "Synthwave",
             "Techno",
@@ -68,6 +69,7 @@ pub const GROUPS: [(&str, &[&str]); 5] = [
             "Minimoog Style",
             "Mono/Poly Style",
             "MS-20 Style",
+            "NES Style",
             "OB-X Style",
             "Odyssey Style",
             "Polysix Style",
@@ -92,6 +94,10 @@ pub fn categories() -> Vec<&'static str> {
 /// Presets listed in a category besides their home one, by name: the Sounds categories gather
 /// the best of the synth styles and genres by instrument type.
 pub const ALSO: &[(&str, &[&str])] = &[
+    (
+        "Marching Band",
+        &["Trumpets", "French Horns", "Glockenspiel"],
+    ),
     ("Drums", &["Simmons Tom"]),
     (
         "Keys",
@@ -2977,6 +2983,33 @@ pub fn factory() -> Vec<Preset> {
             ],
         ),
         (
+            "Marching Band",
+            vec![
+                super::marching::piccolo(),
+                super::marching::clarinets(),
+                super::marching::trombones(),
+                super::marching::tuba(),
+                super::marching::field_snare(),
+                super::marching::bass_drum(),
+                super::marching::clash_cymbals(),
+                super::marching::schellenbaum(),
+            ],
+        ),
+        (
+            "NES Style",
+            vec![
+                super::nes::pulse_12(),
+                super::nes::pulse_25(),
+                super::nes::pulse_50(),
+                super::nes::vibrato_lead(),
+                super::nes::triangle(),
+                super::nes::kick(),
+                super::nes::snare(),
+                super::nes::hat(),
+                super::nes::crash(),
+            ],
+        ),
+        (
             "SID Style",
             vec![
                 classic::sid_pwm_lead(),
@@ -3200,6 +3233,10 @@ fn default_sends(category: &str, i: &mut Instrument) {
         ("SID Style", n) if n.contains("Lead") => (0.15, 0.1),
         ("SID Style", n) if n.contains("Bell") => (0.1, 0.2),
         ("SID Style", _) => (0.0, 0.0),
+        ("NES Style", _) => (0.0, 0.0),
+        ("Marching Band", "Field Snare" | "Bass Drum") => (0.0, 0.2),
+        ("Marching Band", "Clash Cymbals" | "Schellenbaum") => (0.0, 0.3),
+        ("Marching Band", _) => (0.0, 0.3),
         ("Subharchord Style", n) if n.ends_with("Bass") => (0.0, 0.1),
         ("Subharchord Style", _) => (0.2, 0.45),
         (_, n) if n.ends_with("Bass") => (0.0, 0.05),

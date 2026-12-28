@@ -15,6 +15,8 @@ pub mod italo;
 pub mod jungle;
 pub mod library;
 pub mod machines;
+pub mod marching;
+pub mod nes;
 pub mod orchestral;
 pub mod params;
 pub mod presets;

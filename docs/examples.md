@@ -22,6 +22,7 @@ from the factory presets, so it doubles as a tour of the sounds.
 | `nightcarriage.tkk` | Hypnotic film-score sequencer piece on PPG Wave style wavetables |
 | `notteinfinita.tkk` | Italo dance at 140 BPM: an octave-bouncing bass, a hollow lead riff with long echoes, a dreamy formant voice, a pluck arpeggio and a drumless breakdown |
 | `polarorbit.tkk` | Berlin-school sequencers with Jupiter-style strings, brass and leads |
+| `preussensgloria.tkk` | Piefke's march "Preußens Gloria" (1871) in D♭: it opens on the NES Style chip and hands over part by part to a marching band, Schellenbaum, Lyra and all, for the trio |
 | `sarabande.tkk` | Handel's Sarabande from the Suite in D minor (HWV 437), the theme and Handel's own two variations as printed in 1733: film-score strings and timpani, Moog counterpoint, a dreamy whistle over a running bass, and a grand return |
 | `sarabandegrave.tkk` | The same Sarabande, slow and grand in the manner of 1970s period-film scores: timpani on every beat, harpsichord continuo, the theme rising from cellos to full orchestra |
 | `sarabande87.tkk` | The same Sarabande as 80s stadium rock on a distorted keytar: a power-ballad theme, Handel's first variation with twin leads, a shred variation in double time ending in a dive bomb, a half-time breakdown, the theme limping in 7/8, and a grand return with runs, trills and a cadenza |

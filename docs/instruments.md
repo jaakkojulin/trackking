@@ -156,6 +156,10 @@ The 300 or so factory presets are in these groups:
     by the note for pitched-up chops, Break Hat, Break Ride), a reggae Skank, a Ragga Stab, a
     Dub Siren and a Reverse Cymbal; the Liquid Sub, Atmosphere Pad and Reese Bass are listed
     here too.
+  - **Marching Band**: a 19th-century military band: Piccolo, Clarinets, Trombones, Tuba, a
+    tight Field Snare for Qxx rolls, Bass Drum, Clash Cymbals and the Schellenbaum (the Turkish
+    crescent, a pole of little bells shaken on the beat), with the Trumpets, French Horns and
+    Glockenspiel listed here too.
   - **Rave**: hoover, rave stab, reese bass, Eurodance lead, gabber kick.
   - **Synthwave**: 2010s outrun: a bright, wide Outrun Lead that glides between notes and an
     Electronic Tom for fills, with the 80s sounds the genre is made of listed here too (the
@@ -173,7 +177,9 @@ The 300 or so factory presets are in these groups:
 - **Classic Synths**: Alpha Juno, ARP 2600 (sample & hold chatter, ring-mod bell, laser
   sweeps), CS-80, D-50 (bell-over-pad "Fantasia", digital stabs), DX7 (six-operator FM),
   JP-8000 (supersaw lead, pad, pluck and a trance-gated pad), Juno-6, Jupiter, JX-8P, M1 (house
-  piano, organ bass, slap bass), Minimoog, Mono/Poly, MS-20 (screaming lead, EBM bass), OB-X,
+  piano, organ bass, slap bass), Minimoog, Mono/Poly, MS-20 (screaming lead, EBM bass), NES
+  (the 2A03: pulse leads at 12.5, 25 and 50% duty, a 4-bit stepped triangle at full volume, and
+  a noise kit; give the snare and hat one channel, as on the chip), OB-X,
   Odyssey, Polysix, PPG Wave (wavetables), Prophet-5, SH-101 (sub bass, sequencer pluck), SID
   (the Commodore 64: pulse leads, filter basses, a chord voice for Jxy arpeggios, ring-mod bells
   and drums), Solina, Subharchord (the East German radio studios' subharmonic synthesizer:

@@ -38,6 +38,8 @@ pub mod notteinfinita;
 #[cfg(test)]
 pub mod polarorbit;
 #[cfg(test)]
+pub mod preussensgloria;
+#[cfg(test)]
 pub mod sarabande;
 #[cfg(test)]
 pub mod sarabande87;

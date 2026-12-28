@@ -11,6 +11,11 @@ the new version's, and the GitHub release takes its notes from it.
 
 ### Added
 
+- NES Style presets: 12.5%, 25% and 50% pulses, a vibrato lead, the 4-bit stepped triangle,
+  and a noise kit (kick, snare, hat, crash).
+- Marching Band presets: piccolo, clarinets, trombones, tuba, field snare, bass drum, clash
+  cymbals and a Schellenbaum (Turkish crescent).
+- "Preußens Gloria": Piefke's march, from the NES chip to a full marching band.
 - A Keytar Lead preset (Leads): a bright, overdriven saw and square that glides between
   connected notes, with delayed vibrato.
 - "Sarabande '87": Handel's Sarabande as 80s stadium rock on the Keytar Lead, with
