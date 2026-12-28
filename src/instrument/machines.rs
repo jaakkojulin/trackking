@@ -312,11 +312,7 @@ pub fn cr_metal_beat() -> Instrument {
 }
 
 // ------------------------------------------------------------------------------- Simmons
-// The SDS-V's hexagonal pads: each drum an oscillator swept down in pitch and a burst of
-// filtered noise. It had kick, snare and toms only; the hats came from a drum machine. The
-// toms (the Simmons Tom, and the Simmons Bend Tom below) sound at the note played.
 
-/// The electronic kick: a sine swept down a long way, with a click.
 pub fn simmons_kick() -> Instrument {
     super::factory::drum(
         "Simmons Kick",
@@ -337,7 +333,6 @@ pub fn simmons_kick() -> Instrument {
     )
 }
 
-/// The synthetic crack: a short swept tone under a burst of bright noise. Play around D-4.
 pub fn simmons_snare() -> Instrument {
     super::factory::drum(
         "Simmons Snare",
@@ -359,7 +354,6 @@ pub fn simmons_snare() -> Instrument {
     )
 }
 
-/// The long "pew": a deeper, slower sweep than the Simmons Tom, for big fills.
 pub fn simmons_bend_tom() -> Instrument {
     super::factory::drum(
         "Simmons Bend Tom",
