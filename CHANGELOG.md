@@ -23,6 +23,12 @@ the new version's, and the GitHub release takes its notes from it.
   release". Exports to Csound.
 - A bitcrusher for every instrument, samples included: "Crush bits" (16 = off) and "Crush
   rate" (resampling by holding, 44100 Hz = off). Exports to Csound.
+- Drum machine presets: LinnDrum Style (punchy kick, snares including a gated one, clap, hats,
+  tambourine, tuned toms) and CR-78 Style (soft kick, snap snare, hat, guiro, bongos, metal
+  beat).
+- Synth style presets: TB-303 (acid lines that slide between overlapping notes), SH-101,
+  MS-20, ARP 2600, JP-8000 (supersaw and a trance-gated pad), D-50, M1 and Wavestation. The
+  Sounds categories list the best of them too.
 
 ### Changed
 

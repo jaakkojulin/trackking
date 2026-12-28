@@ -1,12 +1,14 @@
 //! Instrument definitions: sample, analog subtractive synth, 4-op FM synth, MIDI out.
 
 pub mod classic;
+pub mod classic2;
 pub mod drum;
 pub mod envelope;
 pub mod factory;
 pub mod hardcore;
 pub mod italo;
 pub mod library;
+pub mod machines;
 pub mod orchestral;
 pub mod params;
 pub mod presets;

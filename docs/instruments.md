@@ -113,13 +113,14 @@ Some presets appear in more than one category: the **Sounds** categories also li
 the synth styles and genre sets by instrument type, so DX Grand is under Keys as well as
 DX7 Style, and Moog Bass under Bass as well as Minimoog Style.
 
-The 250+ factory presets are in these groups:
+The 300 or so factory presets are in these groups:
 
 - **Sounds**: Keys, Bass, Leads, Pads & Strings, Brass & Winds, Bells & Mallets, Orchestral
   (violins, cellos, contrabasses, pizzicato, harpsichord, French horns, trumpets, and concert
   timpani that sound at the pitch of the note played), and Hits & FX.
-- **Drum Machines**: Drums, Rock Kit (acoustic-style, made with the Drum type), Percussion, and
-  Rhythm Composer (808/909-style kits).
+- **Drum Machines**: Drums, Rock Kit (acoustic-style, made with the Drum type), Percussion,
+  Rhythm Composer (808/909-style kits), LinnDrum Style (punchy early-80s kit with a gated
+  snare and tuned toms) and CR-78 Style (soft rhythm box: snap snare, guiro, bongos, metal beat).
 - **Genres**:
   - **Electro**: robot voices, a vocoder-style choir, electro kit and bass.
   - **Happy Hardcore**: a short overdriven kick, clap, a snare that follows the note for
@@ -131,11 +132,16 @@ The 250+ factory presets are in these groups:
   - **Rave**: hoover, rave stab, reese bass, Eurodance lead, gabber kick.
   - **Techno**: acid lines, dub chord, bleep, sine sub, Detroit strings, minimal click, house
     organ, trance pluck.
-- **Classic Synths**: Alpha Juno, CS-80, DX7 (six-operator FM), Juno-6, Jupiter, JX-8P,
-  Minimoog, Mono/Poly, OB-X, Odyssey, Polysix, PPG Wave (wavetables), Prophet-5, SID (the
-  Commodore 64: pulse leads, filter basses, a chord voice for Jxy arpeggios, ring-mod bells and
-  drums), Solina and Subharchord (the East German radio studios' subharmonic synthesizer:
-  undertone mixtures, a formant choir, bells, drones and sci-fi sweeps) styles.
+- **Classic Synths**: Alpha Juno, ARP 2600 (sample & hold chatter, ring-mod bell, laser
+  sweeps), CS-80, D-50 (bell-over-pad "Fantasia", digital stabs), DX7 (six-operator FM),
+  JP-8000 (supersaw lead, pad, pluck and a trance-gated pad), Juno-6, Jupiter, JX-8P, M1 (house
+  piano, organ bass, slap bass), Minimoog, Mono/Poly, MS-20 (screaming lead, EBM bass), OB-X,
+  Odyssey, Polysix, PPG Wave (wavetables), Prophet-5, SH-101 (sub bass, sequencer pluck), SID
+  (the Commodore 64: pulse leads, filter basses, a chord voice for Jxy arpeggios, ring-mod bells
+  and drums), Solina, Subharchord (the East German radio studios' subharmonic synthesizer:
+  undertone mixtures, a formant choir, bells, drones and sci-fi sweeps), TB-303 (acid basslines
+  that slide between overlapping notes: put a note-off before a note to retrigger it) and
+  Wavestation (moving wavetable pads, glass arpeggios, drones) styles.
 - **Init & User**: plain starting points, and your own presets.
 
 **Ctrl-W** saves the current instrument as a user preset. User presets appear in the picker's
