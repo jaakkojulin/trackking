@@ -97,6 +97,26 @@ pub(super) fn notes_left_hanging(s: &Song) -> Vec<String> {
     out
 }
 
+/// Channels an example holds across whole patterns on purpose (drones), by file name.
+pub(super) fn held_on_purpose(name: &str) -> &'static [usize] {
+    match name {
+        "stahlwerk" => super::stahlwerk::HELD,
+        _ => &[],
+    }
+}
+
+/// `notes_left_hanging`, leaving out the channels that hold their notes on purpose.
+pub(super) fn notes_left_hanging_except(s: &Song, held: &[usize]) -> Vec<String> {
+    let held: Vec<String> = held
+        .iter()
+        .map(|ch| format!("channel {}:", ch + 1))
+        .collect();
+    notes_left_hanging(s)
+        .into_iter()
+        .filter(|h| !held.iter().any(|c| h.contains(c.as_str())))
+        .collect()
+}
+
 /// Note-off at row 0 for every channel that plays nothing in a pattern, so parts that drop
 /// out of the arrangement stop instead of droning on.
 pub(super) fn release_idle_channels(s: &mut Song) {
@@ -150,6 +170,7 @@ pub fn examples() -> Vec<(&'static str, super::Song)> {
         ("notteinfinita", super::notteinfinita::demo_song()),
         ("basementhours", super::basementhours::demo_song()),
         ("lucent", super::lucent::demo_song()),
+        ("stahlwerk", super::stahlwerk::demo_song()),
         ("tidallock", super::tidallock::demo_song()),
         ("underpass", super::underpass::demo_song()),
     ]
@@ -172,7 +193,7 @@ mod tests {
     fn no_notes_left_hanging_in_examples() {
         let mut all = Vec::new();
         for (name, s) in &super::examples() {
-            for h in super::notes_left_hanging(s) {
+            for h in super::notes_left_hanging_except(s, super::held_on_purpose(name)) {
                 all.push(format!("{name}: {h}"));
             }
         }

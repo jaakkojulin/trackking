@@ -126,6 +126,11 @@ The 300 or so factory presets are in these groups:
     notes on the same snare, softly), hat, ride, a clean Liquid Sub that glides, the Reese
     Bass, an Atmosphere Pad and Rain.
   - **Electro**: robot voices, a vocoder-style choir, electro kit and bass.
+  - **EBM & Industrial**: late-80s body music: a stomping EBM Kick, an EBM Snare and EBM Hat
+    and an Anvil (tuned by the note) through the bitcrusher, a crushed Noise Burst, a Barked
+    Voice (Zxx picks the vowel: Z40 A, Z50 E, Z60 I, Z70 O, Z80 U), a Steel Stab for the
+    chords, an Industrial Drone and a Machine Hiss; the MS EBM Bass, MS Scream Lead, MS Metal
+    Noise and MS Sync Sweep are listed here too.
   - **Happy Hardcore**: a short overdriven kick, clap, a snare that follows the note for
     climbing rolls, offbeat hat and bass, rave piano, a supersaw hook, the "Helium Vox"
     formant lead, a euphoric pad and a ten-second noise riser.

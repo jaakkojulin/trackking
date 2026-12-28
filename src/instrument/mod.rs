@@ -4,6 +4,7 @@ pub mod classic;
 pub mod classic2;
 pub mod dnb;
 pub mod drum;
+pub mod ebm;
 pub mod envelope;
 pub mod factory;
 pub mod hardcore;

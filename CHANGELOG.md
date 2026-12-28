@@ -30,6 +30,11 @@ the new version's, and the GitHub release takes its notes from it.
   stopping: tempo and sounding notes carry on.
 - Channels can be named ("Kick", "Lead"): Channel name in the song settings (F4), shown over
   the channel in the pattern editor.
+- EBM & Industrial presets after late-80s body music (a stomping kick, a snare, hat, anvil and
+  noise burst run through the bitcrusher, a barked formant voice whose vowel Zxx picks, a steel
+  stab, a drone and a machine hiss; the MS-20 Style bass and lead are listed there too), and a
+  new example song, "Stahlwerk": EBM at 122 BPM with a Phrygian sequencer riff, steel stabs
+  over an E pedal, barked shouts, a scream lead and a hard stop.
 - Synthwave presets: a bright, gliding Outrun Lead and an Electronic Tom, with the 80s sounds
   the genre is built on listed there too (LinnDrum Style kit, SH-101 bass, Juno arp and
   strings, D-50 bells, the Anthem Guitar), and a new example song, "Chrome Horizon": outrun
