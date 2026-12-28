@@ -5,7 +5,7 @@
 use super::presets::*;
 use super::*;
 
-pub const CATEGORIES: [&str; 31] = [
+pub const CATEGORIES: [&str; 32] = [
     "Keys",
     "Bass",
     "Leads",
@@ -17,6 +17,7 @@ pub const CATEGORIES: [&str; 31] = [
     "Percussion",
     "Rhythm Composer",
     "Techno & Rave",
+    "Happy Hardcore",
     "Electro",
     "Orchestral",
     "Jupiter Style",
@@ -2417,6 +2418,21 @@ pub fn factory() -> Vec<Preset> {
             ],
         ),
         (
+            "Happy Hardcore",
+            vec![
+                super::hardcore::kick(),
+                super::hardcore::clap(),
+                super::hardcore::roll_snare(),
+                super::hardcore::offbeat_hat(),
+                super::hardcore::offbeat_bass(),
+                super::hardcore::rave_piano(),
+                super::hardcore::hook_saw(),
+                super::hardcore::helium_vox(),
+                super::hardcore::euphoria_pad(),
+                super::hardcore::rave_riser(),
+            ],
+        ),
+        (
             "Electro",
             vec![
                 robot_choir(),
@@ -2665,6 +2681,10 @@ fn default_sends(category: &str, i: &mut Instrument) {
         (_, "JP Sync Lead" | "JP Unison Lead") => (0.25, 0.3),
         ("Jupiter Style", _) => (0.05, 0.3),
         (_, "Juno Arp" | "AJ Pluck" | "MP Arp Pluck") => (0.3, 0.2),
+        ("Happy Hardcore", "HC Hook Saw" | "Helium Vox") => (0.2, 0.25),
+        ("Happy Hardcore", "Rave Piano" | "HC Clap" | "HC Roll Snare") => (0.1, 0.25),
+        ("Happy Hardcore", "Euphoria Pad" | "Rave Riser") => (0.0, 0.45),
+        ("Happy Hardcore", _) => (0.0, 0.05),
         ("Orchestral", "Harpsichord") => (0.0, 0.3),
         ("Orchestral", _) => (0.0, 0.45),
         ("SID Style", n) if n.contains("Lead") => (0.15, 0.1),

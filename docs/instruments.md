@@ -90,6 +90,9 @@ The 200+ factory presets are in these categories:
 - **Drums**: Drums, Rock Kit (acoustic-style, made with the Drum type), Percussion, and Rhythm
   Composer (808/909-style kits).
 - **Styles**: Techno & Rave, Electro (robot voices, vocoder-style choir), and Hits & FX.
+- **Happy Hardcore**: a short overdriven kick, clap, a snare that follows the note for
+  climbing rolls, offbeat hat and bass, rave piano, a supersaw hook, the "Helium Vox"
+  formant lead, a euphoric pad and a ten-second noise riser.
 - **Orchestral**: violins, cellos, contrabasses, pizzicato, harpsichord, French horns,
   trumpets, and concert timpani that sound at the pitch of the note played.
 - **Classic synths**: Jupiter, Juno-6, Alpha Juno, CS-80, Mono/Poly, OB-X, Prophet-5, Minimoog,

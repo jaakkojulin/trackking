@@ -4,6 +4,7 @@ pub mod classic;
 pub mod drum;
 pub mod envelope;
 pub mod factory;
+pub mod hardcore;
 pub mod library;
 pub mod orchestral;
 pub mod params;

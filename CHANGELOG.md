@@ -31,6 +31,9 @@ the new version's, and the GitHub release takes its notes from it.
   horns, trumpets, and concert timpani tuned to the note played.
 - Example song Sarabande (Grave): the same Sarabande again, slow and grand in the manner of
   1970s period-film scores, over a timpani pulse on every beat.
+- Happy Hardcore presets: kick, clap, pitched roll snare, offbeat hat and bass, rave piano,
+  supersaw hook, Helium Vox, Euphoria Pad and a riser.
+- Example song Zuckerwatte: happy hardcore at 197 BPM.
 
 Songs that use the new ring mod, noise decay or subharmonics open in 0.2.2, which plays them
 without those settings.

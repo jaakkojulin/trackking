@@ -17,6 +17,7 @@ from the factory presets, so it doubles as a tour of the sounds.
 | `launchwindow.tkk` | Stadium-rock anthem: JX-8P fanfare brass, Solina strings, Odyssey solo, a key change |
 | `nightcarriage.tkk` | Hypnotic film-score sequencer piece on PPG Wave style wavetables |
 | `sarabande.tkk` | Handel's Sarabande (HWV 437) with both variations, from the 1733 edition: film-score strings and timpani, Moog counterpoint, a dreamy whistle over a running bass, and a grand return |
+| `zuckerwatte.tkk` | Happy hardcore at 197 BPM: offbeat bass and hats, rave piano, a helium-voiced verse, snare rolls climbing into each drop, a supersaw hook and a key change at the end |
 | `sarabandegrave.tkk` | The same Sarabande, slow and grand in the manner of 1970s period-film scores: timpani on every beat, harpsichord continuo, the theme rising from cellos to full orchestra |
 | `funkstille.tkk` | Slow 60s radio-play electronics on the Subharchord presets: undertone drone, interval signal, bells, formant choir |
 | `zeropage.tkk` | C64 game tune on the SID presets and three voices: bass and drums share one, chords are fast arpeggios |

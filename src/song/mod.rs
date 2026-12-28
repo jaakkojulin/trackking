@@ -33,6 +33,8 @@ pub mod sarabandegrave;
 pub mod warehouse303;
 #[cfg(test)]
 pub mod zeropage;
+#[cfg(test)]
+pub mod zuckerwatte;
 
 use serde::{Deserialize, Serialize};
 
