@@ -9,6 +9,8 @@ the new version's, and the GitHub release takes its notes from it.
 
 ## [Unreleased]
 
+## [0.2.5] - 2026-12-29
+
 ### Added
 
 - A Simmons Style drum kit: a swept Simmons Kick, a Simmons Snare, the Simmons Tom (moved
@@ -207,7 +209,8 @@ without those settings.
 - First release: an Impulse Tracker style terminal tracker with sample, analog, FM and MIDI
   out instruments, an effects send bus, its own `.tkk` song format, and WAV and FLAC export.
 
-[Unreleased]: https://github.com/jaakkojulin/trackking/compare/v0.2.4...HEAD
+[Unreleased]: https://github.com/jaakkojulin/trackking/compare/v0.2.5...HEAD
+[0.2.5]: https://github.com/jaakkojulin/trackking/compare/v0.2.4...v0.2.5
 [0.2.4]: https://github.com/jaakkojulin/trackking/compare/v0.2.3...v0.2.4
 [0.2.3]: https://github.com/jaakkojulin/trackking/compare/v0.2.2...v0.2.3
 [0.2.2]: https://github.com/jaakkojulin/trackking/compare/v0.2.1...v0.2.2
