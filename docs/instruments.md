@@ -126,12 +126,15 @@ The 300 or so factory presets are in these groups:
   - **Happy Hardcore**: a short overdriven kick, clap, a snare that follows the note for
     climbing rolls, offbeat hat and bass, rave piano, a supersaw hook, the "Helium Vox"
     formant lead, a euphoric pad and a ten-second noise riser.
+  - **House**: late-80s deep house: a soft round kick, clap, rimshot, hats, open hat, shaker,
+    congas tuned by the note, a warm syncopated Deep Bass, a mellow Deep E.Piano for
+    minor-ninth stabs, Deep Pad strings, a formant Vocal Chop, and the House Organ.
   - **Italo Dance**: a round kick, clap, offbeat open hat and shaker, an octave-bouncing bass,
     a hollow chorused lead made for long echoes, a pluck for arpeggios, a soft pad, the
     "Italo Vox" formant voice, and a falling noise sweep.
   - **Rave**: hoover, rave stab, reese bass, Eurodance lead, gabber kick.
-  - **Techno**: acid lines, dub chord, bleep, sine sub, Detroit strings, minimal click, house
-    organ, trance pluck.
+  - **Techno**: acid lines, dub chord, bleep, sine sub, Detroit strings, minimal click, trance
+    pluck.
 - **Classic Synths**: Alpha Juno, ARP 2600 (sample & hold chatter, ring-mod bell, laser
   sweeps), CS-80, D-50 (bell-over-pad "Fantasia", digital stabs), DX7 (six-operator FM),
   JP-8000 (supersaw lead, pad, pluck and a trance-gated pad), Juno-6, Jupiter, JX-8P, M1 (house

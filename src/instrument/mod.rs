@@ -6,6 +6,7 @@ pub mod drum;
 pub mod envelope;
 pub mod factory;
 pub mod hardcore;
+pub mod house;
 pub mod italo;
 pub mod library;
 pub mod machines;

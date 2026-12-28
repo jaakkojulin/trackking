@@ -28,6 +28,10 @@ the new version's, and the GitHub release takes its notes from it.
   swing") and can sit behind the beat ("Channel lag", up to 30 ms). Exports to Csound.
 - Ctrl-→ and Ctrl-← (or } and {) skip to the next or previous order while the song plays, without
   stopping: tempo and sounding notes carry on.
+- House presets after late-80s deep house (kick, clap, rimshot, hats, shaker, tuned congas,
+  Deep Bass, Deep E.Piano, Deep Pad, Vocal Chop; House Organ moves here from Techno), and a new
+  example song, "Basement Hours": deep house at 124 BPM with swung percussion, piano stabs
+  on the offbeats, a subtle sidechain pump, an M1-style piano hook and a TB-303-style acid line.
 - Drum machine presets: LinnDrum Style (punchy kick, snares including a gated one, clap, hats,
   tambourine, tuned toms) and CR-78 Style (soft kick, snap snare, hat, guiro, bongos, metal
   beat).

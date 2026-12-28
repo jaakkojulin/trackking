@@ -1,6 +1,8 @@
 //! Song data model: patterns, cells, order list, channel settings, instruments.
 
 #[cfg(test)]
+pub mod basementhours;
+#[cfg(test)]
 pub mod biscaynenights;
 #[cfg(test)]
 pub mod cinematic1986;
