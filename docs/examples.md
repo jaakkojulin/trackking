@@ -28,7 +28,7 @@ from the factory presets, so it doubles as a tour of the sounds.
 | `tidallock.tkk` | Late-90s liquid drum & bass at 174 BPM on the Drum & Bass presets: a rolling two-step break with ghost notes, sub and Reese under a Dm9 – B♭maj9 vamp, D-50 Style bells and crystal arpeggios over a Wavestation Style pad, rain, and a section of jungle edits (Qxx rolls, SDx delays) |
 | `underpass.tkk` | 1994 jungle at 165 BPM on the Jungle presets: a funk break cut into one-bar chops and re-sequenced every bar (rolls, stutters, pitched-up snares, half-time drops), a sliding dub sub-bass, reggae skanks, ragga stabs into the echo, a dub siren, and a break that opens and closes through the drum filter |
 | `undertow.tkk` | 2008–10 UK dubstep at 140 BPM half-time in G minor on the Dubstep presets: a deep kick and a big snare on beat three, shuffled hats and rims (only they swing), a wobble riff that writes its rhythm by switching between the quarter, eighth and triplet wobbles, a gliding sub ducked by the kick, a dark pad, a dub siren, dub chord stabs into the echo and laser sweeps in the builds |
-| `warehouse303.tkk` | Acid techno: 909-style drums, Zxx filter sweeps, a hoover drop |
+| `warehouse303.tkk` | Acid techno: 909-style drums, a TB-303 Style acid line that slides like a 303 (Distorted in the drops) under Zxx filter sweeps, the kick ducking chords and stabs, a hoover drop |
 | `zeropage.tkk` | C64 game tune on the SID presets and three voices: bass and drums share one, chords are fast arpeggios |
 | `zuckerwatte.tkk` | Happy hardcore at 197 BPM: offbeat bass and hats, rave piano, a helium-voiced verse, snare rolls climbing into each drop, a supersaw hook and a key change at the end |
 

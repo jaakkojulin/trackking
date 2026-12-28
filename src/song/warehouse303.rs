@@ -1,13 +1,16 @@
-//! "Warehouse 303": a 132 BPM acid techno track in A minor, built entirely from the
-//! Rhythm Composer and Techno & Rave factory presets. Shows off Zxx filter sweeps on the acid
-//! line, Gxx slides, the delay send on dub chords and bleeps, and a hoover drop.
+//! "Warehouse 303": a 132 BPM acid techno track in A minor, built from the Rhythm Composer,
+//! Techno, Rave and TB-303 Style presets. The acid line is played as on a 303: the 303
+//! Squelch (the 303 Distorted in the drops) glides into a note that follows straight on, and
+//! a note cut a half step early (SC3) restarts the envelope on the next one. Shows off Zxx
+//! filter sweeps on the acid line, the delay send on dub chords and bleeps, the kick ducking
+//! the chords, stabs, hoover and sub, and a hoover drop.
 //!
 //! Arrangement (64-row patterns, 4 bars each):
 //! intro · build · groove A · breakdown · riser · drop · dub groove · drop · outro
 
 use super::demo::{gate, n, put, put_fx, release_idle_channels};
 use super::*;
-use crate::instrument::factory as fac;
+use crate::instrument::{classic2, factory as fac};
 
 const C: u8 = 0;
 const D: u8 = 2;
@@ -32,6 +35,7 @@ const CRASH: u8 = 11;
 const RISER: u8 = 12;
 const STAB: u8 = 13;
 const RIM: u8 = 14;
+const ACID_DIST: u8 = 15;
 
 // channels
 const CH_KICK: usize = 0;
@@ -108,6 +112,8 @@ struct Layers {
     sub: bool,
     /// Acid riff (false = A, true = B) with a cutoff sweep from Zxx to Zxx.
     acid: Option<(bool, u8, u8)>,
+    /// the acid line on the 303 Distorted
+    acid_dist: bool,
     chords: bool,
     hoover: bool,
     bleeps: bool,
@@ -155,10 +161,14 @@ fn pattern(l: Layers) -> Pattern {
     }
     if let Some((b_riff, z0, z1)) = l.acid {
         let riff = if b_riff { &RIFF_B } else { &RIFF_A };
+        let inst = if l.acid_dist { ACID_DIST } else { ACID };
         for row in 0..64 {
             let z = z0 as i32 + (z1 as i32 - z0 as i32) * row as i32 / 63;
+            // a note that slides into the next keeps sounding (the preset glides into it);
+            // otherwise it is cut a half step early, so the next note starts afresh
+            let slides_on = matches!(riff[(row + 1) % 16], Some((_, _, _, true)));
             match riff[row % 16] {
-                Some((pc, oct, accent, slide)) => {
+                Some((pc, oct, accent, _)) => {
                     // the riff follows the chord roots in the last bar
                     let shift = if row / 16 == 3 { 10 } else { 0 }; // G under the G chord
                     let note = n(pc, oct) + shift - if shift > 0 { 12 } else { 0 };
@@ -167,19 +177,16 @@ fn pattern(l: Layers) -> Pattern {
                         row,
                         CH_ACID,
                         note,
-                        ACID,
+                        inst,
                         if accent { 64 } else { 40 },
                     );
-                    if slide {
-                        put_fx(&mut p, row, CH_ACID, b'G', 0x18);
-                    } else {
+                    if slides_on {
                         put_fx(&mut p, row, CH_ACID, b'Z', z as u8);
+                    } else {
+                        put_fx(&mut p, row, CH_ACID, b'S', 0xC3);
                     }
                 }
-                None => {
-                    put(&mut p, row, CH_ACID, NOTE_OFF, 0, VOL_NONE);
-                    put_fx(&mut p, row, CH_ACID, b'Z', z as u8);
-                }
+                None => put_fx(&mut p, row, CH_ACID, b'Z', z as u8),
             }
         }
     }
@@ -303,7 +310,7 @@ pub fn demo_song() -> Song {
             fac::hat_808_open(),
             fac::ride_909(),
             fac::sine_sub(),
-            fac::acid_303(),
+            classic2::tb_squelch(),
             fac::dub_chord(),
             fac::hoover(),
             fac::bleep(),
@@ -311,10 +318,12 @@ pub fn demo_song() -> Song {
             fac::noise_riser(),
             fac::rave_stab(),
             fac::rim_909(),
+            classic2::tb_distorted(),
         ];
-        let sends: [(u8, f32, f32); 7] = [
+        let sends: [(u8, f32, f32); 8] = [
             (CLAP, 0.0, 0.2),
             (ACID, 0.22, 0.05),
+            (ACID_DIST, 0.22, 0.05),
             (CHORD, 0.6, 0.35),
             (HOOVER, 0.0, 0.25),
             (BLEEP, 0.45, 0.25),
@@ -335,8 +344,13 @@ pub fn demo_song() -> Song {
         reverb_size: 0.6,
         reverb_damp: 0.5,
         reverb_level: 0.7,
-        ..Default::default()
+        duck_source: KICK,
+        duck_release: 0.15,
     };
+    // the kick ducks the chords, stabs, hoover and (a little) the sub; the acid cuts through
+    for (i, duck) in [(CHORD, 0.3), (STAB, 0.35), (HOOVER, 0.3), (SUB, 0.15)] {
+        s.instruments[i as usize - 1].duck = duck;
+    }
     let pans = [
         (CH_CHH, 0.25),
         (CH_OHH, -0.2),
@@ -427,6 +441,7 @@ pub fn demo_song() -> Song {
         // 8 drop: everything, hoover and rave stabs
         pattern(Layers {
             acid: Some((false, 0x50, 0x60)),
+            acid_dist: true,
             hoover: true,
             stabs: true,
             ride: true,
@@ -436,6 +451,7 @@ pub fn demo_song() -> Song {
         // 9 drop 2, riff B
         pattern(Layers {
             acid: Some((true, 0x60, 0x48)),
+            acid_dist: true,
             hoover: true,
             stabs: true,
             ride: true,

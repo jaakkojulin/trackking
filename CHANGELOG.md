@@ -27,6 +27,12 @@ the new version's, and the GitHub release takes its notes from it.
   "Driftglass": D Lydian at 70 BPM, bell and pluck loops of different lengths drifting in and
   out of phase over a drone, with a soft CR-78 pulse in the middle.
 
+### Changed
+
+- "Warehouse 303" plays its acid line on the TB-303 Style presets (303 Squelch, the 303
+  Distorted in the drops), sliding the way a 303 does, and the kick now ducks the chords,
+  stabs, hoover and sub.
+
 ## [0.2.4] - 2026-12-28
 
 ### Added
