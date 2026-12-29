@@ -84,14 +84,5 @@ Linux binaries are built on Ubuntu 24.04, so they need glibc 2.39 or newer (Ubun
 Debian 13+, Fedora 40+, current Arch and openSUSE Tumbleweed). On older systems, build from source.
 macOS builds are Apple Silicon only.
 
-### One-time setup
-
-- Create the GitHub repositories `jaakkojulin/trackking` and `jaakkojulin/homebrew-jaakkojulin`
-  (the tap must be named `homebrew-…`), and push both.
-- Create a fine-grained personal access token with **Contents: read and write** on the tap
-  repository only, and save it in `trackking` as the repository secret `HOMEBREW_TAP_TOKEN`
-  (Settings → Secrets and variables → Actions). Without it, releases still publish and the tap
-  step is skipped with a warning.
-
 To generate third-party notices locally: `cargo install cargo-about --features cli`, then
 `cargo about generate about.hbs -o THIRD-PARTY-LICENSES.md`.
