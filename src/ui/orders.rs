@@ -98,14 +98,14 @@ pub fn draw(buf: &mut Buffer, app: &App, area: Rect) {
     let help: [&str; 4] = if r.width >= 80 {
         [
             "Order list: digits = pattern number, ◂▸ ±1, + = skip (+++), - = end (---)",
-            "Ins/Del insert/delete, n = next unused pattern, Enter = edit pattern",
+            "Ins/Del insert/delete, n = next unused, Enter = edit, p = play from here",
             "Tab switches panel · settings: ◂▸ adjust, Shift = ×10, Enter edits name",
             "Channel volume/pan apply to the pattern cursor's channel",
         ]
     } else {
         [
             "Orders: digits pattern · ◂▸ ±1 · + skip · - end",
-            "Ins/Del insert/delete · n next unused · Enter edit",
+            "Ins/Del · n next unused · Enter edit · p play",
             "Tab panel · ◂▸ adjust, ⇧ ×10 · Enter edits name",
             "Channel vol/pan: the pattern cursor's channel",
         ]

@@ -9,10 +9,10 @@ Press **F1** in the app for this list on screen.
 | F1 · F2 · F3 | Help · Pattern editor · Instruments |
 | F4 (or F11) | Order list and song settings |
 | F12 | Setup: themes, audio device, MIDI |
-| F5 / Shift-F5 | Play song / from the order cursor |
+| F5 / Shift-F5 | Play song / from the order cursor (or P in the order list) |
 | F6 / F7 | Play pattern / from the cursor row |
 | F8 | Stop (also sends MIDI panic) |
-| Ctrl-P · Ctrl-L | Play/stop song · Loop pattern |
+| Ctrl-P · Ctrl-L | Play/pause song (resumes where it paused) · Loop pattern |
 | Ctrl-→ · Ctrl-← (or } · {) | While the song plays: skip to the next · previous order |
 | Ctrl-F | Follow playback on/off |
 

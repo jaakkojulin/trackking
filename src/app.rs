@@ -870,6 +870,18 @@ impl App {
         self.send(Command::SkipOrder(d));
     }
 
+    fn pause(&mut self) {
+        self.send(Command::Pause);
+        self.send(Command::AllNotesOff);
+        self.midi.panic();
+    }
+
+    fn resume(&mut self) {
+        self.audio_dirty = true;
+        self.tick();
+        self.send(Command::Resume);
+    }
+
     fn stop(&mut self) {
         self.send(Command::Stop);
         self.send(Command::AllNotesOff);
@@ -1213,10 +1225,10 @@ impl App {
             (KeyCode::Char('z'), true) => return self.undo(),
             (KeyCode::Char('y'), true) => return self.redo(),
             (KeyCode::Char('p'), true) => {
-                if self.mon.mode == PlayMode::Stopped {
-                    self.play_song(false)
-                } else {
-                    self.stop()
+                match self.mon.mode {
+                    PlayMode::Stopped => self.resume(),
+                    PlayMode::Song => self.pause(),
+                    PlayMode::Pattern => self.stop(),
                 }
                 return;
             }
@@ -2337,6 +2349,13 @@ impl App {
             KeyCode::PageDown => self.order_cursor = (self.order_cursor + 16).min(len),
             KeyCode::Home => self.order_cursor = 0,
             KeyCode::End => self.order_cursor = len,
+            KeyCode::Char('p' | 'P') => {
+                if self.mon.mode == PlayMode::Stopped {
+                    self.play_song(true)
+                } else {
+                    self.stop()
+                }
+            }
             KeyCode::Char(c) if c.is_ascii_digit() => {
                 self.snapshot();
                 let d = c.to_digit(10).unwrap() as u16;

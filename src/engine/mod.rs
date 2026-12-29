@@ -32,6 +32,11 @@ pub enum Command {
         row: usize,
     },
     Stop,
+    /// Stop the song but keep its position, tempo, speed and channel state for `Resume`.
+    Pause,
+    /// Carry on from the start of the row where `Pause` stopped; without one, play the song
+    /// from the top.
+    Resume,
     /// While playing the song, go straight to the start of the next (+1) or previous (-1)
     /// order, keeping tempo, speed and sounding notes.
     SkipOrder(i8),
@@ -179,6 +184,8 @@ pub struct Engine {
     pub ended: bool,
     /// frames rendered since playback started (for the elapsed-time display)
     play_frames: u64,
+    /// the song is paused and `Resume` can carry on
+    paused: bool,
     /// Free-running clocks for LFOs that don't retrigger, while the song is stopped: rows (at
     /// the current tempo) and seconds since the engine started.
     clock_rows: f64,
@@ -235,6 +242,7 @@ impl Engine {
             stop_at_end: false,
             ended: false,
             play_frames: 0,
+            paused: false,
             clock_rows: 0.0,
             clock_secs: 0.0,
             duck_t: f32::INFINITY,
@@ -302,6 +310,13 @@ impl Engine {
                 self.seq.pattern = pattern;
             }
             Command::SkipOrder(d) => self.skip_order(d),
+            Command::Pause => {
+                if self.seq.mode == PlayMode::Song {
+                    self.stop();
+                    self.paused = true;
+                }
+            }
+            Command::Resume => self.resume(),
             Command::Stop => {
                 self.stop();
                 self.delay.clear();
@@ -333,6 +348,7 @@ impl Engine {
 
     pub fn play(&mut self, mode: PlayMode, order: usize, row: usize) {
         self.stop_voices();
+        self.paused = false;
         self.chans = [ChannelState::reset(); MAX_CHANNELS];
         let s = &self.song;
         self.seq.mode = mode;
@@ -369,7 +385,25 @@ impl Engine {
 
     pub fn stop(&mut self) {
         self.seq.mode = PlayMode::Stopped;
+        self.paused = false;
         self.stop_voices();
+    }
+
+    fn resume(&mut self) {
+        if !self.paused {
+            return self.play(PlayMode::Song, 0, 0);
+        }
+        self.paused = false;
+        // the order list may have been edited while paused
+        if !self.enter_order(self.seq.order) && !self.enter_order(0) {
+            return;
+        }
+        self.seq.mode = PlayMode::Song;
+        self.seq.tick = 0;
+        self.seq.tick_left = 0.0;
+        self.seq.pattern_delay = 0;
+        self.seq.pending_break = None;
+        self.seq.pending_jump = None;
     }
 
     fn stop_voices(&mut self) {
@@ -847,6 +881,31 @@ pub(crate) mod tests {
             ..Default::default()
         };
         s
+    }
+
+    #[test]
+    fn pause_resumes_where_it_stopped() {
+        let mut s = Song::new();
+        s.tempo = 200;
+        s.orders = vec![0, 1, 2];
+        for p in 0..3 {
+            s.pattern_mut(p);
+        }
+        let mut e = Engine::new(Arc::new(s), 48000.0);
+        e.play(PlayMode::Song, 1, 0);
+        let mut buf = vec![0.0; 2 * 4800];
+        e.render(&mut buf);
+        e.seq.tempo = 150;
+        e.handle(Command::Pause);
+        let (order, row) = (e.seq.order, e.seq.row);
+        assert_eq!(e.seq.mode, PlayMode::Stopped);
+        assert!(row > 0);
+        e.handle(Command::Resume);
+        assert_eq!(e.seq.mode, PlayMode::Song);
+        assert_eq!((e.seq.order, e.seq.row, e.seq.tempo), (order, row, 150));
+        e.handle(Command::Stop);
+        e.handle(Command::Resume);
+        assert_eq!((e.seq.order, e.seq.row), (0, 0), "after a stop it plays from the top");
     }
 
     #[test]

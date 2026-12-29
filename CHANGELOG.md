@@ -9,6 +9,16 @@ the new version's, and the GitHub release takes its notes from it.
 
 ## [Unreleased]
 
+### Added
+
+- P in the order list plays the song from the order under the cursor (P again stops), for
+  terminals where Shift-F5 doesn't get through.
+
+### Changed
+
+- Ctrl-P pauses the song instead of stopping it, and resumes from the same order and row with
+  the tempo and speed it had. After F8, or with nothing paused, it plays from the top.
+
 ## [0.2.6] - 2026-12-29
 
 ### Added
