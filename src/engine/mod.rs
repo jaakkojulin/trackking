@@ -884,6 +884,19 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn song_stops_after_the_last_order() {
+        let mut s = Song::new();
+        s.tempo = 255;
+        s.orders = vec![0];
+        s.pattern_mut(0).rows = 4;
+        let mut e = Engine::new(Arc::new(s), 48000.0);
+        e.play(PlayMode::Song, 0, 0);
+        let mut buf = vec![0.0; 2 * 48000];
+        e.render(&mut buf);
+        assert_eq!(e.seq.mode, PlayMode::Stopped);
+    }
+
+    #[test]
     fn pause_resumes_where_it_stopped() {
         let mut s = Song::new();
         s.tempo = 200;

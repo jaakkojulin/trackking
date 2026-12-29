@@ -136,15 +136,14 @@ impl Engine {
             return;
         }
         if !self.enter_order(self.seq.order + 1) {
+            self.seq.mode = PlayMode::Stopped;
             if self.stop_at_end {
                 self.ended = true;
-                self.seq.mode = PlayMode::Stopped;
-                return;
+            } else {
+                // let the last notes fade out rather than hold forever
+                self.release_all();
             }
-            if !self.enter_order(0) {
-                self.seq.mode = PlayMode::Stopped;
-                return;
-            }
+            return;
         }
         self.seq.row = row;
     }

@@ -18,6 +18,8 @@ the new version's, and the GitHub release takes its notes from it.
 
 - Ctrl-P pauses the song instead of stopping it, and resumes from the same order and row with
   the tempo and speed it had. After F8, or with nothing paused, it plays from the top.
+- Song playback stops after the last order instead of starting over; the last notes fade out.
+  Pattern jumps (Bxx) still loop as written.
 
 ## [0.2.6] - 2026-12-29
 
